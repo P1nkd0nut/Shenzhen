@@ -231,6 +231,8 @@ main.dashboard-content {
     border-radius: 12px;
     font-size: 0.95rem;
     line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .msg-bubble.user {
@@ -409,6 +411,8 @@ main.dashboard-content {
 .step-content {
     font-size: 0.9rem;
     line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .step-code {
@@ -679,4 +683,183 @@ footer a:hover {
     font-size: 0.75rem;
     padding: 0.25rem 0.65rem;
     border-radius: 12px;
+}
+
+/* Reliable-agent status and trace controls */
+.header-statuses,
+.run-metadata,
+.status-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.runtime-mode,
+.run-metadata {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.runtime-mode {
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.1);
+    color: #93c5fd;
+    border-radius: 999px;
+    padding: 0.35rem 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.system-status.offline .status-dot {
+    background: var(--accent-red);
+    box-shadow: 0 0 8px var(--accent-red);
+}
+
+.system-status.offline {
+    color: var(--accent-red);
+    border-color: rgba(239, 68, 68, 0.3);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.run-metadata {
+    max-width: 1400px;
+    margin: 1rem auto 0;
+    padding: 0 1.5rem;
+}
+
+.run-metadata code {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+}
+
+.request-id {
+    min-width: 16rem;
+}
+
+.btn-secondary {
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary);
+    border-radius: 7px;
+    padding: 0.4rem 0.75rem;
+    cursor: pointer;
+}
+
+.btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.trace-state {
+    color: var(--text-secondary);
+}
+
+.status-legend {
+    margin-bottom: 0.8rem;
+}
+
+.status-badge,
+.message-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.message-status {
+    margin-bottom: 0.55rem;
+}
+
+.status-completed { color: var(--accent-green); }
+.status-failed { color: var(--accent-red); }
+.status-blocked { color: var(--accent-orange); }
+.status-incomplete { color: #facc15; }
+.status-confirmation_required { color: #c084fc; }
+
+.step-card.final.status-completed { border-left-color: var(--accent-green); }
+.step-card.final.status-failed { border-left-color: var(--accent-red); }
+.step-card.final.status-blocked { border-left-color: var(--accent-orange); }
+.step-card.final.status-incomplete { border-left-color: #facc15; }
+.step-card.final.status-confirmation_required { border-left-color: #c084fc; }
+
+.running-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #c084fc;
+    font-size: 0.8rem;
+}
+
+.trace-start {
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.7rem;
+    overflow-wrap: anywhere;
+}
+
+.confirmation-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    margin-bottom: 0.7rem;
+}
+
+.tool-description {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.tool-output {
+    min-height: 130px;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.sidebar-item {
+    color: var(--text-primary);
+    font-family: inherit;
+    text-align: left;
+}
+
+.form-group em {
+    color: var(--accent-red);
+    font-style: normal;
+}
+
+.form-group small {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+@media (max-width: 720px) {
+    header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .tabs-container {
+        overflow-x: auto;
+    }
+
+    .tab-btn {
+        white-space: nowrap;
+    }
+
+    .request-id {
+        min-width: 0;
+        width: 100%;
+    }
 }

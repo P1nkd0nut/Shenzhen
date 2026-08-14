@@ -1,6 +1,14 @@
 import time
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, List, Optional, Union
-from pydantic import BaseModel, Field
+
+from .models import (
+    CalculateQuoteInput,
+    GetCustomerHistoryInput,
+    QueryInventoryInput,
+    QuoteItem,
+)
 
 # Mock databases
 INVENTORY_DB = {
@@ -41,24 +49,6 @@ def set_injected_error(tool_name: str, error_type: Optional[str]):
     """Configures a simulated error for a specific tool."""
     if tool_name in active_errors:
         active_errors[tool_name] = error_type
-
-# Tool Schemas
-class QueryInventoryInput(BaseModel):
-    product_id: str = Field(description="The unique product ID (e.g., P101, P102)")
-    warehouse_id: Optional[str] = Field(None, description="Optional warehouse identifier")
-
-class GetCustomerHistoryInput(BaseModel):
-    customer_id: str = Field(description="The unique customer identifier (e.g., C1001)")
-
-class QuoteItem(BaseModel):
-    product_id: str
-    quantity: int
-
-class CalculateQuoteInput(BaseModel):
-    items: List[QuoteItem] = Field(description="List of product IDs and quantities")
-    customer_id: str = Field(description="The customer ID for customer segment pricing")
-    discount_code: Optional[str] = Field(None, description="Optional discount promo code")
-
 
 # Tool Implementations
 def query_inventory(product_id: str, warehouse_id: Optional[str] = None) -> Dict:
@@ -102,38 +92,61 @@ def get_customer_history(customer_id: str) -> Dict:
         **CUSTOMER_DB[customer_id]
     }
 
-def calculate_quote(items: List[Dict], customer_id: str, discount_code: Optional[str] = None) -> Dict:
+def calculate_quote(
+    items: List[Dict],
+    customer_id: str,
+    discount_code: Optional[str] = None,
+    *,
+    today: date | None = None,
+) -> Dict:
     """Generate a total price quotation based on customer segment discounts and inventory pricing."""
     err = active_errors.get("calculate_quote")
     if err == "calculation_error":
         raise ArithmeticError("Internal Calculator Error: Division by zero or NaN error (simulated).")
 
-    customer_id = customer_id.upper()
-    discount_multiplier = 1.0
+    request = CalculateQuoteInput.model_validate(
+        {
+            "items": items,
+            "customer_id": customer_id,
+            "discount_code": discount_code,
+        }
+    )
+
+    customer_id = request.customer_id
+    if customer_id not in CUSTOMER_DB:
+        raise ValueError(f"Customer '{customer_id}' not found")
+
+    discount_multiplier = Decimal("1.00")
     
     # Customer Segment discounts
     if customer_id in CUSTOMER_DB:
         segment = CUSTOMER_DB[customer_id]["segment"]
         if segment == "Enterprise":
-            discount_multiplier = 0.9  # 10% Enterprise discount
+            discount_multiplier = Decimal("0.90")
     
     # Promo code discount
-    if discount_code and discount_code.upper() == "DISCOUNT10":
-        discount_multiplier *= 0.9
-    elif discount_code and discount_code.upper() == "DISCOUNT20":
-        discount_multiplier *= 0.8
+    if request.discount_code == "DISCOUNT10":
+        discount_multiplier *= Decimal("0.90")
+    elif request.discount_code == "DISCOUNT20":
+        discount_multiplier *= Decimal("0.80")
 
-    subtotal = 0.0
+    subtotal = Decimal("0.00")
     detailed_items = []
-    
-    for item in items:
-        prod_id = item.get("product_id", "").upper()
-        qty = int(item.get("quantity", 1))
-        
+
+    for item in request.items:
+        prod_id = item.product_id
+        qty = item.quantity
+
         if prod_id not in INVENTORY_DB:
-            return {"error": f"Cannot calculate quote: Product '{prod_id}' not found."}
-            
-        price = INVENTORY_DB[prod_id]["price"]
+            raise ValueError(f"Product '{prod_id}' not found")
+
+        available = INVENTORY_DB[prod_id]["available"]
+        if qty > available:
+            raise ValueError(
+                f"Product '{prod_id}' has only {available} available; requested {qty}"
+            )
+
+        price = Decimal(str(INVENTORY_DB[prod_id]["price"]))
         item_total = price * qty
         subtotal += item_total
         
@@ -142,20 +155,28 @@ def calculate_quote(items: List[Dict], customer_id: str, discount_code: Optional
             "name": INVENTORY_DB[prod_id]["name"],
             "unit_price": price,
             "quantity": qty,
-            "item_total": round(item_total, 2)
+            "item_total": item_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         })
 
-    total = subtotal * discount_multiplier
+    subtotal = subtotal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total = (subtotal * discount_multiplier).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
     discount_amount = subtotal - total
+    applied_percent = ((Decimal("1.00") - discount_multiplier) * Decimal("100")).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
+    valid_until = (today or date.today()) + timedelta(days=7)
 
     return {
         "customer_id": customer_id,
         "items": detailed_items,
-        "subtotal": round(subtotal, 2),
-        "discount_amount": round(discount_amount, 2),
-        "total": round(total, 2),
-        "applied_discount_percent": round((1 - discount_multiplier) * 100, 1),
-        "valid_until": "2026-08-30"
+        "subtotal": subtotal,
+        "discount_amount": discount_amount,
+        "total": total,
+        "applied_discount_percent": applied_percent,
+        "discount_code": request.discount_code,
+        "valid_until": valid_until.isoformat(),
     }
 
 # Persistent Long-Term Memory File Configuration
@@ -286,4 +307,3 @@ TOOLS_METADATA = [
         }
     }
 ]
-

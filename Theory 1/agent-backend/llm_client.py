@@ -109,6 +109,7 @@ class DeepSeekClient:
             messages=messages,
             tools=tools,
             tool_choice="auto",
+            extra_body={"thinking": {"type": "disabled"}},
         )
         message = response.choices[0].message
         parsed_calls: list[ToolCall] = []

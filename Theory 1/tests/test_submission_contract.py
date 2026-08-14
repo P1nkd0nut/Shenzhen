@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import re
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -90,6 +92,7 @@ def test_submission_zip_is_deterministic_and_allowlisted(tmp_path: Path) -> None
     with zipfile.ZipFile(first) as archive:
         names = set(archive.namelist())
         assert {
+            ".gitignore",
             "Theory 1/README.md",
             "Theory 1/report.md",
             "Theory 1/requirements.txt",
@@ -126,3 +129,29 @@ def test_submission_zip_is_deterministic_and_allowlisted(tmp_path: Path) -> None
         secret_pattern = re.compile(rb"sk-[A-Za-z0-9_-]{20,}")
         for name in names:
             assert not secret_pattern.search(archive.read(name)), name
+
+
+def test_extracted_submission_satisfies_packaged_gitignore_contract(
+    tmp_path: Path,
+) -> None:
+    packager = load_packager()
+    archive_path = packager.build_submission(tmp_path / "submission.zip")
+    extracted = tmp_path / "extracted"
+    with zipfile.ZipFile(archive_path) as archive:
+        archive.extractall(extracted)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "tests/test_submission_contract.py::test_local_secrets_runtime_files_and_packages_are_ignored",
+        ],
+        cwd=extracted / "Theory 1",
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr

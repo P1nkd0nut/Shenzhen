@@ -11,6 +11,7 @@ REPO_DIR = PROJECT_DIR.parent
 FIXED_ZIP_TIME = (2026, 8, 14, 0, 0, 0)
 SECRET_PATTERN = re.compile(rb"sk-[A-Za-z0-9_-]{20,}")
 
+REPO_ROOT_FILES = {".gitignore"}
 PROJECT_ROOT_FILES = {
     ".env.example",
     "README.md",
@@ -37,7 +38,8 @@ WORKFLOW_FILES = {"assignment1-tests.yml"}
 
 
 def allowed_sources() -> list[Path]:
-    sources = [PROJECT_DIR / name for name in PROJECT_ROOT_FILES]
+    sources = [REPO_DIR / name for name in REPO_ROOT_FILES]
+    sources.extend(PROJECT_DIR / name for name in PROJECT_ROOT_FILES)
     sources.extend(PROJECT_DIR / "agent-backend" / name for name in BACKEND_FILES)
     sources.extend(PROJECT_DIR / "agent-frontend" / name for name in FRONTEND_FILES)
     sources.extend(

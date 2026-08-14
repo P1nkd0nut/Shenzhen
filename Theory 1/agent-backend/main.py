@@ -28,6 +28,7 @@ from .tool_executor import ExecutionContext, ToolExecutor, build_default_executo
 PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = PACKAGE_DIR.parent
 FRONTEND_DIR = PROJECT_DIR / "agent-frontend"
+PUBLIC_ROLE = "sales"
 load_dotenv(PROJECT_DIR / ".env")
 
 
@@ -72,7 +73,6 @@ class ChatRequest(APIModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: str = Field(default_factory=lambda: uuid4().hex, min_length=1)
     request_id: str = Field(default_factory=lambda: uuid4().hex, min_length=1)
-    role: Literal["guest", "sales", "admin"] = "sales"
     confirmed: bool = False
 
 
@@ -81,7 +81,6 @@ class RunToolRequest(APIModel):
     arguments: dict[str, Any]
     session_id: str = Field(default_factory=lambda: uuid4().hex, min_length=1)
     request_id: str = Field(default_factory=lambda: uuid4().hex, min_length=1)
-    role: Literal["guest", "sales", "admin"] = "sales"
     confirmed: bool = False
 
 
@@ -229,7 +228,7 @@ def create_app(
                 request.message,
                 session_id=request.session_id,
                 request_id=request.request_id,
-                role=request.role,
+                role=PUBLIC_ROLE,
                 confirmed=request.confirmed,
             ):
                 audit.record(event)
@@ -244,7 +243,7 @@ def create_app(
             request.arguments,
             ExecutionContext(
                 session_id=request.session_id,
-                role=request.role,
+                role=PUBLIC_ROLE,
                 confirmed=request.confirmed,
                 request_id=request.request_id,
             ),

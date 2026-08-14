@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -145,13 +146,45 @@ def test_sales_customer_data_is_redacted_before_browser_or_model_use() -> None:
             "tool_name": "get_customer_history",
             "arguments": {"customer_id": "C1001"},
             "session_id": "session-api",
-            "role": "sales",
         },
     )
 
     assert response.status_code == 200
     assert response.json()["data"]["email"] == "[REDACTED]"
     assert "alice.j@example.com" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        (
+            "/api/chat",
+            {
+                "message": "Check C1001",
+                "session_id": "role-chat",
+                "request_id": "role-chat",
+                "role": "admin",
+            },
+        ),
+        (
+            "/api/run-tool",
+            {
+                "tool_name": "get_customer_history",
+                "arguments": {"customer_id": "C1001"},
+                "session_id": "role-tool",
+                "request_id": "role-tool",
+                "role": "admin",
+            },
+        ),
+    ],
+)
+def test_public_api_rejects_caller_supplied_role(path: str, payload: dict) -> None:
+    client, _, _ = make_client()
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "extra_forbidden"
 
 
 def test_trace_export_contains_redacted_agent_events() -> None:

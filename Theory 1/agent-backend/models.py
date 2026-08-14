@@ -22,7 +22,7 @@ class QueryInventoryInput(StrictModel):
     product_id: str = Field(pattern=r"^P\d+$")
     warehouse_id: str | None = None
 
-    @field_validator("product_id")
+    @field_validator("product_id", mode="before")
     @classmethod
     def normalize_product_id(cls, value: str) -> str:
         return value.upper()
@@ -31,7 +31,7 @@ class QueryInventoryInput(StrictModel):
 class GetCustomerHistoryInput(StrictModel):
     customer_id: str = Field(pattern=r"^C\d+$")
 
-    @field_validator("customer_id")
+    @field_validator("customer_id", mode="before")
     @classmethod
     def normalize_customer_id(cls, value: str) -> str:
         return value.upper()
@@ -41,7 +41,7 @@ class QuoteItem(StrictModel):
     product_id: str = Field(pattern=r"^P\d+$")
     quantity: int = Field(ge=1)
 
-    @field_validator("product_id")
+    @field_validator("product_id", mode="before")
     @classmethod
     def normalize_product_id(cls, value: str) -> str:
         return value.upper()
@@ -52,7 +52,7 @@ class CalculateQuoteInput(StrictModel):
     customer_id: str = Field(pattern=r"^C\d+$")
     discount_code: str | None = None
 
-    @field_validator("customer_id")
+    @field_validator("customer_id", mode="before")
     @classmethod
     def normalize_customer_id(cls, value: str) -> str:
         return value.upper()

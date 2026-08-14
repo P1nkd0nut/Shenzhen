@@ -161,6 +161,8 @@ class DemoLLM:
         completed = {name for name, _ in observations}
 
         if any(word in lower_prompt for word in ("remember", "save", "store")):
+            if "remember_customer_fact" in completed:
+                return ModelTurn(content=self._summarize(observations))
             if not customer_id:
                 return ModelTurn(content="Please provide a customer ID before saving a note.")
             fact_match = re.search(
@@ -225,6 +227,16 @@ class DemoLLM:
 
         if is_quote and "calculate_quote" not in completed:
             quantities = self._quantities(prompt, products)
+            available = self._available_inventory(observations)
+            quote_available = (
+                "available quantity" in lower_prompt
+                or "quote available" in lower_prompt
+            )
+            if quote_available:
+                quantities = {
+                    product: min(quantity, available.get(product, quantity))
+                    for product, quantity in quantities.items()
+                }
             discount_match = re.search(r"\bDISCOUNT(?:10|20)\b", prompt.upper())
             arguments: dict[str, Any] = {
                 "items": [
@@ -333,6 +345,21 @@ class DemoLLM:
         ):
             quantities[product.upper()] = int(quantity)
         return quantities
+
+    @staticmethod
+    def _available_inventory(
+        observations: list[tuple[str, dict[str, Any]]],
+    ) -> dict[str, int]:
+        available: dict[str, int] = {}
+        for name, payload in observations:
+            if name != "query_inventory" or not payload.get("ok"):
+                continue
+            data = payload.get("data") or {}
+            product_id = data.get("product_id")
+            quantity = data.get("available")
+            if isinstance(product_id, str) and isinstance(quantity, int):
+                available[product_id.upper()] = quantity
+        return available
 
     @staticmethod
     def _summarize(observations: list[tuple[str, dict[str, Any]]]) -> str:

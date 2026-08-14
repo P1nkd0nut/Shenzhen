@@ -1,0 +1,31 @@
+name: Assignment 1 tests
+
+on:
+  push:
+    paths:
+      - 'Theory 1/**'
+      - '.github/workflows/assignment1-tests.yml'
+  pull_request:
+    paths:
+      - 'Theory 1/**'
+      - '.github/workflows/assignment1-tests.yml'
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Theory 1
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: 'Theory 1/requirements.txt'
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run deterministic suite
+        run: python -m pytest -q

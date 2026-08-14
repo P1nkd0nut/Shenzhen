@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib
 
+import pytest
+
 
 executor_module = importlib.import_module("agent-backend.tool_executor")
 
@@ -52,6 +54,41 @@ def test_invalid_quote_arguments_are_normalized() -> None:
         },
         make_context(),
     )
+
+    assert result.ok is False
+    assert result.error_code == "validation_error"
+    assert result.retryable is False
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "arguments"),
+    [
+        ("query_inventory", {"product_id": 101}),
+        ("query_inventory", {"product_id": None}),
+        ("get_customer_history", {"customer_id": 1001}),
+        (
+            "calculate_quote",
+            {
+                "items": [{"product_id": 101, "quantity": 1}],
+                "customer_id": "C1001",
+            },
+        ),
+        (
+            "calculate_quote",
+            {
+                "items": [{"product_id": "P101", "quantity": 1}],
+                "customer_id": ["C1001"],
+            },
+        ),
+    ],
+)
+def test_malformed_identifier_types_return_validation_error(
+    tool_name: str,
+    arguments: dict,
+) -> None:
+    executor = executor_module.build_default_executor()
+
+    result = executor.execute(tool_name, arguments, make_context())
 
     assert result.ok is False
     assert result.error_code == "validation_error"

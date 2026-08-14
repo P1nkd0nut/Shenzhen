@@ -10,6 +10,10 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+def _uppercase_if_string(value: Any) -> Any:
+    return value.upper() if isinstance(value, str) else value
+
+
 class AgentStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
@@ -24,8 +28,8 @@ class QueryInventoryInput(StrictModel):
 
     @field_validator("product_id", mode="before")
     @classmethod
-    def normalize_product_id(cls, value: str) -> str:
-        return value.upper()
+    def normalize_product_id(cls, value: Any) -> Any:
+        return _uppercase_if_string(value)
 
 
 class GetCustomerHistoryInput(StrictModel):
@@ -33,8 +37,8 @@ class GetCustomerHistoryInput(StrictModel):
 
     @field_validator("customer_id", mode="before")
     @classmethod
-    def normalize_customer_id(cls, value: str) -> str:
-        return value.upper()
+    def normalize_customer_id(cls, value: Any) -> Any:
+        return _uppercase_if_string(value)
 
 
 class QuoteItem(StrictModel):
@@ -43,8 +47,8 @@ class QuoteItem(StrictModel):
 
     @field_validator("product_id", mode="before")
     @classmethod
-    def normalize_product_id(cls, value: str) -> str:
-        return value.upper()
+    def normalize_product_id(cls, value: Any) -> Any:
+        return _uppercase_if_string(value)
 
 
 class CalculateQuoteInput(StrictModel):
@@ -54,8 +58,8 @@ class CalculateQuoteInput(StrictModel):
 
     @field_validator("customer_id", mode="before")
     @classmethod
-    def normalize_customer_id(cls, value: str) -> str:
-        return value.upper()
+    def normalize_customer_id(cls, value: Any) -> Any:
+        return _uppercase_if_string(value)
 
     @field_validator("discount_code")
     @classmethod

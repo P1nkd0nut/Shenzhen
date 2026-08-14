@@ -96,6 +96,25 @@ def test_run_tool_maps_validation_and_unknown_tool_to_http_errors() -> None:
     assert unknown.json()["error_code"] == "tool_not_found"
 
 
+def test_run_tool_maps_non_string_identifier_to_validation_error() -> None:
+    client, _, _ = make_client()
+
+    response = client.post(
+        "/api/run-tool",
+        json={
+            "tool_name": "query_inventory",
+            "arguments": {"product_id": 123},
+            "session_id": "session-api",
+            "request_id": "malformed-api",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["ok"] is False
+    assert response.json()["error_code"] == "validation_error"
+    assert response.json()["request_id"] == "malformed-api"
+
+
 def test_side_effect_http_call_requires_confirmation() -> None:
     client, _, _ = make_client()
 

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from .llm_client import LLMClient
+from .models import ToolResult
 from .storage import SessionStore
 from .tool_executor import ExecutionContext, ToolExecutor
 
@@ -138,16 +139,24 @@ class ReActAgent:
                     "request_id": resolved_request_id,
                     "mode": mode,
                 }
-                result = self.executor.execute(
-                    call.name,
-                    call.arguments,
-                    ExecutionContext(
-                        session_id=session_id,
-                        role=role,
-                        confirmed=confirmed,
+                try:
+                    result = self.executor.execute(
+                        call.name,
+                        call.arguments,
+                        ExecutionContext(
+                            session_id=session_id,
+                            role=role,
+                            confirmed=confirmed,
+                            request_id=resolved_request_id,
+                        ),
+                    )
+                except Exception:
+                    result = ToolResult(
+                        ok=False,
+                        error_code="system_error",
+                        message="Tool execution failed unexpectedly.",
                         request_id=resolved_request_id,
-                    ),
-                )
+                    )
                 payload = result.model_dump(mode="json")
                 yield {
                     "type": "observation",

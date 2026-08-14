@@ -187,6 +187,69 @@ def test_model_failure_has_an_explicit_failed_status() -> None:
     assert "model unavailable" in final_event(events)["content"]
 
 
+def test_malformed_tool_argument_is_observed_and_agent_can_recover() -> None:
+    turns = [
+        llm_module.ModelTurn(
+            tool_calls=(
+                tool_call("call-malformed", "query_inventory", {"product_id": 101}),
+            )
+        ),
+        llm_module.ModelTurn(content="The inventory request used an invalid product ID."),
+    ]
+    agent, _, _ = make_agent(turns)
+
+    events = list(
+        agent.run_step_by_step(
+            "Check product 101",
+            session_id="session-a",
+            request_id="request-malformed",
+        )
+    )
+
+    observations = [event for event in events if event["type"] == "observation"]
+    assert observations[0]["status"] == "error"
+    assert observations[0]["content"]["error_code"] == "validation_error"
+    assert final_event(events)["status"] == "completed"
+
+
+def test_unexpected_executor_exception_has_an_explicit_failed_status() -> None:
+    class RaisingExecutor:
+        def tool_schemas(self):
+            return []
+
+        def execute(self, name, arguments, context):
+            raise RuntimeError("synthetic internal failure")
+
+    runtime = llm_module.FakeLLM(
+        [
+            llm_module.ModelTurn(
+                tool_calls=(
+                    tool_call("call-broken", "query_inventory", {"product_id": "P101"}),
+                )
+            )
+        ]
+    )
+    agent = agent_module.ReActAgent(
+        runtime,
+        RaisingExecutor(),
+        storage_module.SessionStore(),
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            "Check P101",
+            session_id="session-a",
+            request_id="request-broken-executor",
+        )
+    )
+
+    observations = [event for event in events if event["type"] == "observation"]
+    assert observations[0]["status"] == "error"
+    assert observations[0]["content"]["error_code"] == "system_error"
+    assert "synthetic internal failure" not in str(events)
+    assert final_event(events)["status"] == "failed"
+
+
 def test_iteration_limit_is_incomplete_not_success() -> None:
     repeated_call = llm_module.ModelTurn(
         tool_calls=(tool_call("call-1", "query_inventory", {"product_id": "P101"}),)

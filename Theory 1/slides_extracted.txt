@@ -1,0 +1,491 @@
+
+--- Slide 1 ---
+- Construction of Autonomous Agents:
+- Autonomous Agent digital employees
+- with tools and memory
+- Gecheng Chen (陈革成)
+- Assistant Prof.
+- School of Artifical Intelligence
+- Shenzhen University
+
+--- Slide 2 ---
+- gechengchen@szu.edu.cn
+
+--- What is an AI Agent? ---
+- What is an AI Agent?
+
+--- What is an AI Agent? ---
+- What is an AI Agent?
+- Definition: An AI Agent is an intelligent entity powered by a large language model that can perceive, reason, plan, and act autonomously to achieve given goals.
+- The Agent Formula (Lilian Weng, OpenAI):
+- Agent = LLM + Memory + Planning + Tool Use
+
+--- What is an AI Agent? ---
+- What is an AI Agent?
+- The key characteristics of AI Agent:
+- e.g., Digital employees
+
+--- What is an AI Agent? ---
+- What is an AI Agent?
+- The key characteristics of AI Agent:
+- Perception — Understands user intent and environmental context
+- Reasoning — Breaks down complex tasks into actionable steps
+- Action — Executes tasks by calling external tools and APIs
+- Adaptation — Learns from feedback and improves over time
+
+--- Slide 7 ---
+- From LLM to Agent: The Capability Ladder
+- 01
+- 02
+- 03
+- Level 1: Pure LLM (ChatBot)
+- Level 2: RAG-Enhanced LLM
+- Level 3: Agent (LLM + Tools + Memory + Autonomy)
+- Generates text based on parametric knowledge (what it learned during training)
+- Cannot access external information or take real-world actions
+- Limitation: "Knows" but cannot "do"
+- Retrieves information from external knowledge bases
+- Can answer questions with up-to-date, verifiable facts
+- Limitation: Can inform but still cannot act
+- Reasons about goals and plan
+- Calls tools to interact with external systems (APIs, databases, UI)
+- Remembers context and learns from experience
+- Acts autonomously in a loop (Thought → Action → Observation) until task completion
+- Core Insight: Moving from "knowing" to "doing" requires tools, memory, and an autonomous decision loop.
+
+--- Slide 8 ---
+- The Core Difference:
+- ChatBot and RAG answer questions.
+- Agents complete goals.
+- User: "Book a flight from Peking to Shanghai tomorrow."
+- From ChatBot to Agent
+- A Real-World Example:
+- ChatBot: "I found flights... Here are the options." (Still needs user to book)
+- Agent: Checks calendar → searches flights → books the ticket → sends confirmation.
+- (Actually completes the task)
+
+--- Slide 9 ---
+- Theory
+- 01
+- 2
+- Practice
+- 02
+- CONTENTS
+- 目录
+- CONTENTS
+
+--- Chapter Overview & Learning Objectives ---
+- Chapter Overview & Learning Objectives
+- Overview
+- Core problem: How do we transform a "talking" AI into a "doing" AI?
+- The ReAct Approach: Combine Reasoning and Acting in a loop.
+- Learning Objectives
+- By the end of this chapter, you will be able to:
+- Understand the ReAct paradigm — how reasoning and acting work together
+- Describe the roles of tools, actions, observations, and memory in Agent systems
+- Design callable tools for sales or customer service digital employees
+- Implement an autonomous Agent with tool-calling and basic memory capabilities
+
+--- Slide 11 ---
+- 01
+- Theory
+- PART 01
+
+--- Slide 12 ---
+- Agent Essentials
+- 01
+- 2
+- Agent Runtime Frameworks
+- 02
+- Theory Part: Table of Contents
+- 1.1 Core Components of an Agent System
+- 2.1 ReAct: Reasoning + Acting Loop
+- 2.2 ReAct vs. Pure Reasoning vs. Pure Acting
+- 2.3 Plan-and-Solve: Global Planning First
+- 2.4 Plan-and-Solve + ReAct: A Layered Approach
+- 03
+- 2
+- Memory Mechanisms
+- 04
+- 3.1 Tool Design: Core Principles
+- 3.2 How LLMs Use Tools
+- 3.3 Five Types of Tools
+- 3.4 MCP: Standardized Tool Protocol
+- 4.1 Types of Memory: Short-Term vs. Long-Term
+- 4.2 Long-Term Memory: Factual vs. Experiential
+- 4.3 Memory Lifecycle
+- 4.4 Memory Formation & Evolution
+- Tool Mechanisms
+
+--- Slide 13 ---
+- 01
+- Agent Essentials
+- Theory Part
+
+--- 1.1 Core Components of an Agent System ---
+- 1.1 Core Components of an Agent System
+- 1. LLM Brain：
+- Understands goals, analyzes context, reasons about next actions
+- 2. Runtime Framework：
+- Organizes repeated calls into a loop
+- Controls when to continue, stop, or return
+- The Four Modules:
+- Figure : The Four Core Modules of an LLM-Driven Agent
+
+--- 1.1 Core Components of an Agent System ---
+- 1.1 Core Components of an Agent System
+- 3. Tool Mechanism：
+- The "hands and feet"
+- Connects to APIs, functions, databases
+- 4. Memory Mechanism：
+- Preserves task context and long-term information across sessions
+- The Four Modules:
+- Figure : The Four Core Modules of an LLM-Driven Agent
+
+--- Slide 16 ---
+- 02
+- Agent Runtime Frameworks
+- Theory Part
+
+--- Slide 17 ---
+- What is ReAct?
+- The Loop:
+- Thought → Action → Observation → (repeat) → Final Answer
+- 2.1 ReAct : Reasoning + Acting Loop
+- ReAct (Reasoning + Acting) is a control paradigm, not a specific library.
+- It enables LLMs to alternate between thinking and doing in a single task.
+- Why it works:
+- Observations provide ground-truth feedback that grounds the LLM's reasoning in reality, preventing hallucinations.
+
+--- 2.1 ReAct Agent Loop  ---
+- 2.1 ReAct Agent Loop
+- 1. Reason about the current situation and available information
+- 2. Decide if enough info exists;
+- if not, select a tool
+- 3. Act by calling the tool with structured parameters
+- 4. Observe the result and add to memory
+- 5. Repeat or output final answer
+- In Each Iteration:
+
+--- Why ReAct Works Better: ---
+- Why ReAct Works Better:
+- Human-like problem solving
+- We think, act, observe, and adapt iteratively
+- Interpretability
+- Every decision has a visible reasoning trace for debugging
+- Diagnosability
+- Easy to identify exactly where things went wrong
+- Controllability
+- Can intervene at any step in the loop
+- Research Finding:  Studies show ReAct outperforms both pure reasoning and pure acting approaches across multiple benchmarks (HotpotQA, Fever, etc.).
+
+--- Slide 20 ---
+- When to
+- Use Plan-and-Solve:
+- Phase 1: Planning
+- Decompose the goal into ordered sub-tasks
+- Each sub-task specifies: problem to solve, inputs needed, tools to use, expected output
+- 2.2 Plan-and-Solve: Global Planning First
+- Goals are relatively clear
+- Tasks can be decomposed
+- Steps have dependencies
+- Examples: research reports, trip planning, data analysis, generating a mini-project
+- The Two Phases:
+- Phase 2: Execution
+- Execute sub-tasks step by step
+- Record intermediate results for downstream steps
+- Merge outputs into final deliverable
+
+--- Slide 21 ---
+- Why Combine Them?
+- 2.3 Plan-and-Solve + ReAct: A Layered Approach
+- Key Insight:
+- These two approaches are complementary, not competing.
+- Most production agents use both: ReAct for the execution loop, Plan-and-Solve for task decomposition and progress tracking.
+
+--- Slide 22 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+
+--- Slide 23 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+- Plan-and-solve
+
+--- Slide 24 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+- Plan-and-solve
+- To learn what is FNN.
+- To imlement the experiments
+- To write the report
+
+--- Slide 25 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+- Plan-and-solve
+- To learn what is FNN.
+- To imlement the experiments
+- To write the report
+- search for the related papers
+- read papers
+- learn the strcture
+- ReAct
+
+--- Slide 26 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+- Plan-and-solve
+- To learn what is FNN.
+- To imlement the experiments
+- To write the report
+- search for the related papers
+- read papers
+- learn the strcture
+- learn coding
+- implement the NNs
+- choose a dataset (e.g., minist) to run NNs
+- If the performance is not good, tune some parameters
+- ReAct
+- ReAct
+
+--- Slide 27 ---
+- Example: You want to write a research report about the feedforward neural networks.
+- 2.3 Plan-and-Solve: Global Planning First
+- Plan-and-solve
+- To learn what is FNN.
+- To imlement the experiments
+- To write the report
+- search for the related papers
+- read papers
+- learn the strcture
+- learn coding
+- implement the NNs
+- choose a dataset (e.g., minist) to run NNs
+- If the performance is not good, tune some parameters
+- learn the language
+- write the report based on the experiments
+- analysis the performance and draw the conclusion
+- ReAct
+- ReAct
+- ReAct
+
+--- Slide 28 ---
+- Hybrid Execution Flow:
+- 2.3 Plan-and-Solve + ReAct: A Layered Approach
+- 1. Planner generates global task plan
+- 2. For each sub-task:
+  - ReAct loop executes the sub-task
+  - Observations feed back into the loop
+  - If new info suggests plan change    → re-plan
+- 3. Outputs merged into final result
+
+--- 2.4 Engineering Safeguards ---
+- 2.4 Engineering Safeguards
+- Common Safeguard Mechanisms:
+- Why Safeguards Matter
+- Autonomous Agents are more capable — and more risky.
+- Safeguards ensure the system remains controllable even in abnormal situations.
+- ReAct is NOT a guarantee of correctness.
+- It transforms an Agent from a one-shot responder into an observable, traceable, adjustable execution loop.
+- OpenClaw
+
+--- Slide 30 ---
+- 03
+- Tool Mechanisms
+- Theory Part
+
+--- 3.1 Tool Design: Core Principles  ---
+- 3.1 Tool Design: Core Principles
+- A tool is an interface through which the Agent interacts with the external world.
+- Tools are the "hands" of the Agent.
+- What is a Tool?
+
+--- 3.1 Tool Design: Core Principles  ---
+- Clear name
+- Describes what it does (verb-noun, e.g., query_inventory)
+- Input parameters
+- What the Agent must provide (with types)
+- Return results
+- What the Agent receives back (structured data)
+- Error handling
+- What happens when things go wrong
+- Each tool must have:
+- 3.1 Tool Design: Core Principles
+
+--- Slide 33 ---
+- 1. Keep tools simple and obvious
+- 2. Tools are deterministic
+- Model handles intent; tool handles execution
+- 3.1 Tool Design: Core Principles
+- Rule of thumb
+- If a tool does more than one thing, split it.
+- 3. Validate at the boundary
+- Check permissions, prices, inventory at tool layer
+- 4. Document like a contract
+- Purpose, examples, argument types, return schema
+- 5. Return only what the Agent needs
+- Small, typed outputs, not raw database dumps
+
+--- Slide 34 ---
+- Tool Examples: Sales & Customer Service Agent
+- Purpose: Check product stock availability
+- Input: product_id (string, required), warehouse_id (string, optional)
+- Output: { "in_stock": int, "reserved": int, "available": int }
+- Tool 1: query_inventory
+- Tool 3: create_support_ticket
+- Tool 4: calculate_quote
+- Purpose: Create a new customer service ticket
+- Input: customer_id (string), priority (enum: low/medium/high), description (string), category (string)
+- Output: { "ticket_id": string, "status": "created", "assigned_to": string }
+- Purpose: Generate price quote for products/services
+- Input: items (list of {product_id, quantity}), customer_id (string), discount_code (optional)
+- Output: { "subtotal": float, "discount": float, "total": float, "valid_until": date }
+- Tool 2: get_customer_history
+- Purpose: Retrieve customer order and interaction history
+- Input: customer_id (string, required), limit (int, default 10)
+- Output: { "orders": [...], "tickets": [...], "preferences": {...} }
+
+--- Slide 35 ---
+- Information Retrieval — Search, KB, document reading (Read-only, low risk)
+- Calculation & Code — Calculator, scripts, sandboxed code (Read-only, low risk)
+- Structured Query — DB, orders, customer info (Read-only, but has privacy)
+- Business Actions — Create ticket, update CRM, send notification (Write, high risk)
+- 5.   Human Collaboration — Ask user, transfer to human (Write, high risk)
+- 3.3 Five Types of Tools
+- Figure : Common Tool Types and Capability Boundaries
+
+--- Slide 36 ---
+- 3.4 MCP：Standardized Tool Protocol
+- MCP: Model Context Protocol
+- The Problem:
+- When tools scale from a few local functions to file systems, databases, search engines, and GitHub, each application must re-implement tool discovery, invocation, and error handling.
+- The Solution: MCP
+- MCP (Model Context Protocol) is an open standard for tool communication.
+- It provides a universal connection layer between AI applications and tool services.
+
+--- Slide 37 ---
+- 3.4 MCP：Standardized Tool Protocol
+- Figure : MCP Standardized Tool Communication Protocol
+
+--- Slide 38 ---
+- 04
+- Memory Mechanisms
+- Theory Part
+
+--- Slide 39 ---
+- What: Recent conversation turns and immediate context
+- How: Sliding window within the prompt / conversation buffer (e.g., last 10 turns)
+- Use: Maintains continuity in multi-turn conversations
+- 4.1 Types of Memory: Short-Term vs. Long-Term
+- Short-Term Memory:
+- What: User preferences, historical tasks, past interactions, business rules
+- How: Vector databases (Pinecone, Weaviate, Chroma) for semantic retrieval
+- Use: Personalization, cross-session learning, pattern recognition
+- Long-Term Memory :
+
+--- Slide 40 ---
+- Answers "what does the Agent know about the user/environment?"
+- 4.2 Long-Term Memory: Factual vs. Experiential
+- Factual Memory :
+
+--- Slide 41 ---
+- Answers "what worked, what didn't, and how to do it better?"
+- 4.2 Long-Term Memory: Factual vs. Experiential
+- Experiential Memory :
+
+--- Slide 42 ---
+- 1. Formation：
+- Extract, process, and save new memories from experiences
+- 2. Evolution ：
+- Organize, update, compress, and forget over time
+- 3. Usage ：
+- Retrieve and apply relevant memories to new tasks
+- 4.3 Memory Lifecycle
+- Figure : Agent Memory Lifecycle
+- Three Continuous Processes:
+
+--- Slide 43 ---
+- 1. Experience — Task execution creates raw data
+- 2. Extraction — LLM/rule identifies important information
+- 3. Processing — Summarize, compress, structure
+- 4. Storage — Save to persistent storage
+- 4.4 Memory Formation & Evolution
+- Formation Process:
+- Common Formation Approaches:
+- Evolution Processes:
+
+--- Slide 44 ---
+- Why Memory Matters?
+- Memory enables Agents to maintain context, learn from experience, and personalize interactions.
+- 1. Don't store everything
+- More memory = more context = higher cost and latency
+- 2. Consider privacy
+- Implement user authorization and data expiration policies
+- 3. Pin salient details
+- Use summarization to prevent important context from being lost
+- 4. Write conditions
+- Decide what gets written (e.g., only confirmed facts, not guesses)
+- Memory Management Best Practices
+
+--- Slide 45 ---
+- 1. Agent = LLM + Memory + Planning + Tools
+- An Agent doesn't just talk — it acts in the real world toward a goal.
+- 2. Runtime Frameworks
+- ReAct: Think → Act → Observe → Repeat. Best for iterative, feedback-driven tasks.
+- Plan-and-Solve: Plan first, then execute. Best for complex, decomposable tasks.
+- 3. Tools Are the Agent's Hands
+- Keep them simple, documented, and validated.
+- Five types: Info Retrieval → Calculation → Query → Business Action → Human Collaboration.
+- MCP standardizes tool discovery and invocation.
+- Theory Summary: Key Takeaways
+- 4. Memory Enables Continuity
+- Short-term: conversation and task state.
+- Long-term: factual (user facts) + experiential (strategies, patterns).
+- Formation → Evolution → Retrieval → Usage.
+
+--- Slide 46 ---
+- 02
+- Practice
+- PART 02
+
+--- Practice: Building an Agent with Tools and ReAct ---
+- Practice: Building an Agent with Tools and ReAct
+- Objective: Build a minimal Agent loop with at least 2 tools and basic ReAct loop.
+- Scenario: Sales or Customer Service Digital Employee or situations you are interested in.
+- Core Deliverables: (1) Working Agent, (2) Tool call demo, (3) Error handling demo
+- Work in group and submit the code with a report to my mail address: gechengchen@szu.edu.cn by the end of this Sunday (16/08). You need to specify the contributions of each member in your report.
+
+--- System Overview: Agent System Architecture ---
+- System Overview: Agent System Architecture
+
+--- Step 1 — Defining Your Tools ---
+- Step 1 — Defining Your Tools
+- Step 1: Choose 2-3 tools for your scenario. Start with mocks (no real DB/API).
+- Each tool needs: name, description, input_schema (JSON Schema), output_schema.
+- Design Principle: Keep tools simple, deterministic, and validated at the boundary.
+- Figure:  Tool Class Diagram (OOP Structure)
+
+--- Step 1 — Defining Your Tools ---
+- Step 1 — Defining Your Tools
+- Practice Code — Tool Base & Implementation (Python):
+
+--- Steps 2-3 — LLM Setup & ReAct Loop Coding ---
+- Steps 2-3 — LLM Setup & ReAct Loop Coding
+- Step 2 (LLM Setup):
+- Choose an LLM with function/tool calling support (OpenQAI, Anthropic).
+- Configure the system prompt with tool descriptions and ReAct format.
+- Step 3 (Core Loop):
+- Implement the Thought → Action → Observation cycle.
+- Each iteration checks if enough info exists; if not, calls a tool and appends the observation to memory.
+- Figure: ReAct Autonomous Decision Loop Flowchart
+- Show the iterative process of Thought -> Action -> Observation -> Decision.
+
+--- Steps 2-3 — LLM Setup & ReAct Loop Coding ---
+- Practice Code — ReAct Agent Core (Python):
+- Steps 2-3 — LLM Setup & ReAct Loop Coding
+
+--- Slide 53 ---
+- 感谢观看
+- ＴＨＡＮＫＳ
+- THANK YOU VERY MUCH FOR WATCHING

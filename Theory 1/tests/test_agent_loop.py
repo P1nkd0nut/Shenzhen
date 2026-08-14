@@ -289,6 +289,32 @@ def test_unresolved_business_error_is_incomplete_and_visible() -> None:
     assert "business_error" in final["content"]
 
 
+def test_unresolved_error_remains_visible_when_model_returns_no_content() -> None:
+    agent, _, _ = make_agent(
+        [
+            llm_module.ModelTurn(
+                tool_calls=(
+                    tool_call("missing", "query_inventory", {"product_id": "P999"}),
+                )
+            ),
+            llm_module.ModelTurn(content=None),
+        ]
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            "Check P999",
+            session_id="empty-final-session",
+            request_id="empty-final-request",
+        )
+    )
+    final = final_event(events)
+
+    assert final["status"] == "incomplete"
+    assert "P999" in final["content"]
+    assert "business_error" in final["content"]
+
+
 def test_unexpected_executor_exception_has_an_explicit_failed_status() -> None:
     class RaisingExecutor:
         def tool_schemas(self):

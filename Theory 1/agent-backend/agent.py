@@ -103,22 +103,23 @@ class ReActAgent:
                 }
 
             if not turn.tool_calls:
-                if not turn.content:
+                if unresolved_errors:
                     yield self._final(
                         status="incomplete",
-                        content="The model returned neither an answer nor a tool call.",
+                        content=self._content_with_unresolved_errors(
+                            turn.content
+                            or "The model returned neither an answer nor a tool call.",
+                            list(unresolved_errors.values()),
+                        ),
                         request_id=resolved_request_id,
                         session_id=session_id,
                         mode=mode,
                     )
                     return
-                if unresolved_errors:
+                if not turn.content:
                     yield self._final(
                         status="incomplete",
-                        content=self._content_with_unresolved_errors(
-                            turn.content,
-                            list(unresolved_errors.values()),
-                        ),
+                        content="The model returned neither an answer nor a tool call.",
                         request_id=resolved_request_id,
                         session_id=session_id,
                         mode=mode,

@@ -147,3 +147,26 @@ def test_audit_log_does_not_store_customer_email(tmp_path) -> None:
     assert "alice.j@example.com" not in (tmp_path / "audit.jsonl").read_text(
         encoding="utf-8"
     )
+
+
+def test_recursive_redaction_masks_secrets_inside_ordinary_string_fields() -> None:
+    api_key = "sk-" + ("A" * 32)
+    bearer_token = "Bearer " + ("B" * 32)
+    inline_token = "token=" + ("C" * 24)
+    source = {
+        "fact": f"Customer supplied credential {api_key}",
+        "nested": [
+            f"Authorization was {bearer_token}",
+            {"note": f"Temporary {inline_token}"},
+        ],
+    }
+
+    safe = storage_module.redact(source)
+    encoded = json.dumps(safe)
+
+    assert api_key not in encoded
+    assert bearer_token not in encoded
+    assert inline_token not in encoded
+    assert "[REDACTED_API_KEY]" in encoded
+    assert "[REDACTED_TOKEN]" in encoded
+    assert source["fact"].endswith(api_key)

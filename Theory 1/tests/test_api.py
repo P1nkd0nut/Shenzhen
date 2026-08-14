@@ -218,6 +218,61 @@ def test_trace_export_contains_redacted_agent_events() -> None:
     assert "alice.j@example.com" not in response.text
 
 
+def test_sse_and_trace_redact_secret_inside_tool_arguments() -> None:
+    api_key = "sk-" + ("SYNTHETIC" * 4)
+    turns = [
+        llm_module.ModelTurn(
+            tool_calls=(
+                llm_module.ToolCall(
+                    id="memory-call",
+                    name="remember_customer_fact",
+                    arguments={"customer_id": "C1001", "fact": api_key},
+                ),
+            )
+        ),
+        llm_module.ModelTurn(content="Preference saved."),
+    ]
+    client, _, _ = make_client(turns)
+
+    chat = client.post(
+        "/api/chat",
+        json={
+            "message": "Save the supplied preference",
+            "session_id": "secret-session",
+            "request_id": "secret-trace",
+            "confirmed": True,
+        },
+    )
+    trace = client.get("/api/trace/secret-trace")
+
+    assert chat.status_code == 200
+    assert trace.status_code == 200
+    assert api_key not in chat.text
+    assert api_key not in trace.text
+    assert "[REDACTED_API_KEY]" in chat.text
+    assert "[REDACTED_API_KEY]" in trace.text
+
+
+def test_direct_tool_response_redacts_secret_inside_result_text() -> None:
+    api_key = "sk-" + ("D" * 32)
+    client, _, _ = make_client()
+
+    response = client.post(
+        "/api/run-tool",
+        json={
+            "tool_name": "remember_customer_fact",
+            "arguments": {"customer_id": "C1001", "fact": api_key},
+            "session_id": "secret-direct",
+            "request_id": "secret-direct",
+            "confirmed": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert api_key not in response.text
+    assert "[REDACTED_API_KEY]" in response.text
+
+
 def test_chaos_failures_are_scoped_to_one_session() -> None:
     client, _, _ = make_client()
     configured = client.post(

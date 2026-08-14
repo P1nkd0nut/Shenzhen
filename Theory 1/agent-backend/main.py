@@ -21,6 +21,7 @@ from .storage import (
     MemoryStore,
     SessionStore,
     TicketStore,
+    redact,
 )
 from .tool_executor import ExecutionContext, ToolExecutor, build_default_executor
 
@@ -231,8 +232,9 @@ def create_app(
                 role=PUBLIC_ROLE,
                 confirmed=request.confirmed,
             ):
-                audit.record(event)
-                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+                safe_event = redact(event)
+                audit.record(safe_event)
+                yield f"data: {json.dumps(safe_event, ensure_ascii=False, default=str)}\n\n"
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -253,7 +255,7 @@ def create_app(
         )
         return JSONResponse(
             status_code=status_code,
-            content=result.model_dump(mode="json"),
+            content=redact(result.model_dump(mode="json")),
         )
 
     @app.get("/api/trace/{request_id}")
@@ -261,7 +263,7 @@ def create_app(
         events = audit.for_request(request_id)
         if not events:
             raise HTTPException(status_code=404, detail="Trace not found")
-        return {"request_id": request_id, "events": events}
+        return redact({"request_id": request_id, "events": events})
 
     @app.get("/api/chaos/status")
     def get_chaos_status(

@@ -10,6 +10,15 @@ from typing import Any
 
 
 EMAIL_PATTERN = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
+API_KEY_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")
+BEARER_PATTERN = re.compile(
+    r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}",
+    re.IGNORECASE,
+)
+INLINE_SECRET_PATTERN = re.compile(
+    r"\b(api[_ -]?key|token|password)\s*[:=]\s*[^\s,;]+",
+    re.IGNORECASE,
+)
 SENSITIVE_KEYS = {"api_key", "authorization", "token", "password", "email"}
 
 
@@ -22,7 +31,13 @@ def redact(value: Any) -> Any:
     if isinstance(value, list):
         return [redact(item) for item in value]
     if isinstance(value, str):
-        return EMAIL_PATTERN.sub("[REDACTED_EMAIL]", value)
+        safe = EMAIL_PATTERN.sub("[REDACTED_EMAIL]", value)
+        safe = API_KEY_PATTERN.sub("[REDACTED_API_KEY]", safe)
+        safe = BEARER_PATTERN.sub("Bearer [REDACTED_TOKEN]", safe)
+        return INLINE_SECRET_PATTERN.sub(
+            lambda match: f"{match.group(1)}=[REDACTED_SECRET]",
+            safe,
+        )
     return value
 
 

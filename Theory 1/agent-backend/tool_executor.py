@@ -17,7 +17,7 @@ from .models import (
     RememberCustomerFactInput,
     ToolResult,
 )
-from .storage import AuditStore, FailureInjector, MemoryStore, TicketStore
+from .storage import AuditStore, FailureInjector, MemoryStore, TicketStore, redact
 
 
 @dataclass(frozen=True)
@@ -126,6 +126,8 @@ class ToolExecutor:
                         attempt_started,
                         attempt=attempt,
                     )
+                if name == "get_customer_history" and context.role != "admin":
+                    result = redact(result)
                 duration_ms = self._duration(attempt_started)
                 self._record(context, name, "success", attempt, duration_ms)
                 return ToolResult(

@@ -199,3 +199,11 @@ class FailureInjector:
                 return
             for key in [key for key in self._failures if key[0] == session_id]:
                 self._failures.pop(key, None)
+
+    def status(self, session_id: str) -> dict[str, dict[str, Any]]:
+        with self._lock:
+            return {
+                tool_name: deepcopy(value)
+                for (stored_session, tool_name), value in self._failures.items()
+                if stored_session == session_id
+            }

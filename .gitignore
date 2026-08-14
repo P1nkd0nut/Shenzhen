@@ -1,5 +1,6 @@
 # Ignore heavy offline runtimes, models, and dependencies
-**/runtime/
+# Keep application source in CampusBot/app/runtime
+**/CampusBot-Offline-Windows-x64/runtime/
 **/models/
 **/*.zip
 **/*.pka
@@ -29,3 +30,5 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.venv-test/
+.venv-*/

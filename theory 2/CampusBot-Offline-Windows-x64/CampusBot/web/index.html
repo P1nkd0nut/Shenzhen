@@ -22,7 +22,7 @@
             <span class="user-select-label">Act as:</span>
             <select id="userSelect" class="user-select">
               <option value="guest_user">Guest (guest_user)</option>
-              <option value="user01">Member (user01)</option>
+              <option value="user01" selected>Member (user01)</option>
               <option value="admin">Administrator (admin)</option>
             </select>
           </div>
@@ -48,7 +48,7 @@
           ></textarea>
           <button id="sendButton" class="send-button" type="submit">Send</button>
         </form>
-        <p class="composer-note">Production-ready Agent Harness. Prompts are separated into modular skills with governance checks and audit logging.</p>
+        <p class="composer-note">Modular Agent Harness: Skills, runtime routing, permissions, retrieval gating, and audit logging.</p>
       </main>
     </div>
 
@@ -65,10 +65,12 @@
           <button class="suggestion" type="button" data-message="What are the main branches of Shenzhen University Library?">What are the main branches of Shenzhen University Library?</button>
           <button class="suggestion" type="button" data-message="Translate &quot;Welcome to Shenzhen University&quot; into Chinese.">Translate “Welcome to Shenzhen University” into Chinese.</button>
           <button class="suggestion" type="button" data-message="Where is Shenzhen University Library?">Where is Shenzhen University Library?</button>
+          <button class="suggestion" type="button" data-message="Who is the current president of Shenzhen University?">Who is the current president of Shenzhen University?</button>
+          <button class="suggestion" type="button" data-message="What is the motto of SZU and translate it to Chinese">What is the motto of SZU and translate it to Chinese</button>
         </div>
       </div>
     </template>
 
-    <script src="/static/app.js?v=starter-reference-ui" defer></script>
+    <script src="/static/app.js?v=agent-harness-fused-2" defer></script>
   </body>
 </html>

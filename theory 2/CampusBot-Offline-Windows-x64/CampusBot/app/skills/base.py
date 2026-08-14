@@ -1,16 +1,33 @@
+"""Skill interface. Skills return a SkillResult so the runtime can audit and ground."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
 from app.llm.client import LLMClient
 
-class BaseSkill:
-    """Abstract base class for all modular skills in CampusBot."""
+STATUS_SUCCESS = "success"
+STATUS_REFUSED = "refused"
 
-    def __init__(self, name: str, description: str):
-        self.name = name
-        self.description = description
+
+@dataclass
+class SkillResult:
+    text: str
+    status: str = STATUS_SUCCESS
+    context: dict[str, Any] = field(default_factory=dict)
+    knowledge_keys: list[str] = field(default_factory=list)
+    used_llm: bool = False
+    verify_grounding: bool = False
+    detail: str = ""
+
+
+class BaseSkill:
+    name: str = "base"
+    description: str = ""
 
     def matches(self, message: str) -> bool:
-        """Determines if the user request matches this skill based on rules."""
-        raise NotImplementedError("Skills must implement matches()")
+        raise NotImplementedError
 
-    def execute(self, message: str, llm_client: LLMClient, user_role: str = "guest") -> str:
-        """Executes the skill business and prompting logic."""
-        raise NotImplementedError("Skills must implement execute()")
+    def execute(self, message: str, llm_client: LLMClient, user_role: str = "guest") -> SkillResult:
+        raise NotImplementedError

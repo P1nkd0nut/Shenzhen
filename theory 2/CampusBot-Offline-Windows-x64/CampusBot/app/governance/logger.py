@@ -1,39 +1,62 @@
+"""Structured audit logging for the fused harness."""
+
+from __future__ import annotations
+
+import json
 import os
 import time
 from pathlib import Path
+from typing import Any
 
-def log_audit(user: str, role: str, skill_name: str, status: str, duration: float, request_id: str):
-    """Logs the details of an execution event to both the local project directory and system APPDATA."""
-    timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
-    log_line = (
-        f"{timestamp} | "
-        f"Request ID: {request_id} | "
-        f"User: {user} | "
-        f"Role: {role} | "
-        f"Skill: {skill_name} | "
-        f"Status: {status} | "
-        f"Duration: {duration:.3f}s\n"
+from app.config.settings import LOG_DIR
+
+AUDIT_JSONL = "audit.jsonl"
+AUDIT_TEXT = "audit.log"
+
+
+def log_audit(
+    user: str,
+    role: str,
+    skill_name: str,
+    status: str,
+    duration: float,
+    request_id: str,
+    detail: str = "",
+    knowledge_keys: list[str] | None = None,
+) -> dict[str, Any]:
+    record = {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "request_id": request_id,
+        "user": user,
+        "role": role,
+        "skill": skill_name,
+        "status": status,
+        "duration_seconds": round(duration, 3),
+        "knowledge_keys": knowledge_keys or [],
+        "detail": detail,
+    }
+    line = (
+        f"{record['timestamp']} | {request_id} | user={user} | role={role} | "
+        f"skill={skill_name} | status={status} | {record['duration_seconds']}s | {detail}\n"
     )
 
-    # 1. Write to local project logs folder
     try:
-        project_root = Path(__file__).resolve().parents[2]
-        local_log_dir = project_root / "logs"
-        local_log_dir.mkdir(exist_ok=True)
-        local_log_path = local_log_dir / "audit.log"
-        with open(local_log_path, "a", encoding="utf-8") as f:
-            f.write(log_line)
-    except Exception:
-        pass  # Silently ignore if folder is read-only
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with open(LOG_DIR / AUDIT_JSONL, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        with open(LOG_DIR / AUDIT_TEXT, "a", encoding="utf-8") as handle:
+            handle.write(line)
+    except OSError:
+        pass
 
-    # 2. Write to system LOCALAPPDATA folder as specified in requirements
     localappdata = os.getenv("LOCALAPPDATA")
     if localappdata:
         try:
             sys_log_dir = Path(localappdata) / "CampusBot Offline" / "logs"
             sys_log_dir.mkdir(parents=True, exist_ok=True)
-            sys_log_path = sys_log_dir / "audit.log"
-            with open(sys_log_path, "a", encoding="utf-8") as f:
-                f.write(log_line)
-        except Exception:
+            with open(sys_log_dir / AUDIT_TEXT, "a", encoding="utf-8") as handle:
+                handle.write(line)
+        except OSError:
             pass
+
+    return record

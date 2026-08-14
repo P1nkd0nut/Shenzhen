@@ -1,21 +1,30 @@
-# Define roles and their permitted skills
-ROLE_PERMISSIONS = {
-    "guest": {"campus", "default"},
-    "member": {"campus", "library", "translation", "default"},
-    "administrator": {"campus", "library", "translation", "default"}  # Administrator has full access
+"""Role resolution and per-skill authorisation.
+
+Guest can only use campus facts (plus fallback refusals).
+Member can use campus, library, and translation.
+Administrator can use every configured skill, including audit inspection.
+"""
+
+from __future__ import annotations
+
+ROLE_PERMISSIONS: dict[str, set[str]] = {
+    "guest": {"campus", "fallback"},
+    "member": {"campus", "library", "translation", "fallback"},
+    "administrator": {"campus", "library", "translation", "fallback", "admin"},
 }
 
+_MEMBER_NAMES = {"user01", "member", "student", "teacher", "staff"}
+_ADMIN_NAMES = {"admin", "administrator", "root"}
+
+
 def get_user_role(username: str) -> str:
-    """Resolves a username string to a role (guest, member, administrator)."""
-    username_clean = username.strip().lower() if username else ""
-    if username_clean in ("admin", "administrator"):
+    name = (username or "").strip().lower()
+    if name in _ADMIN_NAMES:
         return "administrator"
-    elif username_clean in ("user01", "member", "student", "teacher"):
+    if name in _MEMBER_NAMES:
         return "member"
-    else:
-        return "guest"
+    return "guest"
+
 
 def is_authorized(role: str, skill_name: str) -> bool:
-    """Checks if a given role is allowed to access a specific skill."""
-    allowed = ROLE_PERMISSIONS.get(role, {"campus", "default"})
-    return skill_name in allowed
+    return skill_name in ROLE_PERMISSIONS.get(role, ROLE_PERMISSIONS["guest"])

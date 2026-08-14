@@ -47,12 +47,14 @@ function appendMessage(kind, text, label = "Assistant", metaDetails = null) {
     info.className = "message-info";
     
     const skillName = metaDetails.skill || "none";
+    const status = metaDetails.status || "success";
     const duration = metaDetails.duration_seconds !== undefined ? `${metaDetails.duration_seconds.toFixed(3)}s` : "0.0s";
     const reqId = metaDetails.request_id || "N/A";
     const userRole = metaDetails.role || "guest";
-    
+
     info.innerHTML = `
       <span>Skill: <strong>${skillName}</strong></span>
+      <span>Status: <strong>${status}</strong></span>
       <span>Latency: <strong>${duration}</strong></span>
       <span>Req ID: <strong>${reqId}</strong></span>
       <span>Role: <strong>${userRole}</strong></span>
@@ -107,7 +109,7 @@ async function sendMessage(rawMessage) {
   resizeInput();
   const typingRow = appendTyping();
 
-  const currentUser = userSelect ? userSelect.value : "guest_user";
+  const currentUser = userSelect ? userSelect.value : "user01";
 
   try {
     const response = await fetch("/chat", {

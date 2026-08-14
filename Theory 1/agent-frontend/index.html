@@ -85,6 +85,8 @@
             const [toolResult, setToolResult] = useState(null);
             const [toolConfirmed, setToolConfirmed] = useState(false);
             const [chatConfirmed, setChatConfirmed] = useState(false);
+            const [apiKeyDraft, setApiKeyDraft] = useState("");
+            const [activeApiKey, setActiveApiKey] = useState("");
             const [activeErrors, setActiveErrors] = useState({});
             const [runtimeMode, setRuntimeMode] = useState("loading");
             const [serviceHealthy, setServiceHealthy] = useState(false);
@@ -142,6 +144,18 @@
                 } catch (error) {
                     setActiveErrors({});
                 }
+            };
+
+            const activateApiKey = () => {
+                const normalized = apiKeyDraft.trim();
+                if (!normalized) return;
+                setActiveApiKey(normalized);
+                setApiKeyDraft("");
+            };
+
+            const clearApiKey = () => {
+                setApiKeyDraft("");
+                setActiveApiKey("");
             };
 
             const initializeToolArgs = (tool) => {
@@ -244,7 +258,10 @@
                 try {
                     const response = await fetch("/api/chat", {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: {
+                            "Content-Type": "application/json",
+                            ...(activeApiKey ? { "X-DeepSeek-API-Key": activeApiKey } : {})
+                        },
                         body: JSON.stringify({
                             message: text,
                             session_id: sessionId,
@@ -349,6 +366,31 @@
                             <span className="runtime-mode">Mode: {runtimeMode}</span>
                         </div>
                     </header>
+
+                    <section className="api-key-panel" aria-label="DeepSeek API key configuration">
+                        <div className="api-key-copy">
+                            <strong>DeepSeek API Key</strong>
+                            <p>Held only in this browser page. Page refresh clears the key.</p>
+                        </div>
+                        <label className="sr-only" htmlFor="deepseek-api-key">DeepSeek API Key</label>
+                        <input
+                            id="deepseek-api-key"
+                            type="password"
+                            autoComplete="off"
+                            value={apiKeyDraft}
+                            onChange={event => setApiKeyDraft(event.target.value)}
+                            placeholder="Enter your own key"
+                        />
+                        <button type="button" className="btn-primary" onClick={activateApiKey} disabled={!apiKeyDraft.trim()}>
+                            Enable for this page
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={clearApiKey} disabled={!activeApiKey && !apiKeyDraft}>
+                            Clear key
+                        </button>
+                        <span className={`key-status ${activeApiKey ? "configured" : ""}`}>
+                            {activeApiKey ? "Configured for this page" : "Not configured"}
+                        </span>
+                    </section>
 
                     <div className="run-metadata">
                         <span>Session: <code>{sessionId.slice(0, 12)}</code></span>

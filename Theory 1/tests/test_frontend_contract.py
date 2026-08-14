@@ -52,3 +52,22 @@ def test_demo_presets_cover_success_recovery_failure_security_and_clarification(
 def test_trace_uses_decision_summary_not_hidden_chain_of_thought() -> None:
     assert 'step.type === "decision"' in HTML
     assert "Decision → Action → Observation" in HTML
+
+
+def test_api_key_control_is_page_local_and_never_persisted() -> None:
+    assert 'type="password"' in HTML
+    assert 'autoComplete="off"' in HTML
+    assert "Enable for this page" in HTML
+    assert "Clear key" in HTML
+    assert "activeApiKey" in HTML
+    assert '"X-DeepSeek-API-Key": activeApiKey' in HTML
+    assert "localStorage" not in HTML
+    assert "sessionStorage" not in HTML
+    assert "document.cookie" not in HTML
+
+
+def test_key_header_is_sent_only_when_a_page_key_is_active() -> None:
+    assert "...(activeApiKey ?" in HTML
+    assert '"X-DeepSeek-API-Key": activeApiKey' in HTML
+    assert 'setActiveApiKey("")' in HTML
+    assert "Page refresh clears the key" in HTML

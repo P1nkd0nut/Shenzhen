@@ -74,6 +74,7 @@ class ReActAgent:
         ]
         self.sessions.append(session_id, {"role": "user", "content": prompt})
         tool_call_count = 0
+        unresolved_errors: dict[str, dict[str, str]] = {}
 
         for iteration in range(1, self.max_iterations + 1):
             try:
@@ -103,6 +104,18 @@ class ReActAgent:
                     yield self._final(
                         status="incomplete",
                         content="The model returned neither an answer nor a tool call.",
+                        request_id=resolved_request_id,
+                        session_id=session_id,
+                        mode=mode,
+                    )
+                    return
+                if unresolved_errors:
+                    yield self._final(
+                        status="incomplete",
+                        content=self._content_with_unresolved_errors(
+                            turn.content,
+                            list(unresolved_errors.values()),
+                        ),
                         request_id=resolved_request_id,
                         session_id=session_id,
                         mode=mode,
@@ -139,6 +152,7 @@ class ReActAgent:
                     "request_id": resolved_request_id,
                     "mode": mode,
                 }
+                operation_key = self._operation_key(call.name, call.arguments)
                 try:
                     result = self.executor.execute(
                         call.name,
@@ -158,6 +172,15 @@ class ReActAgent:
                         request_id=resolved_request_id,
                     )
                 payload = result.model_dump(mode="json")
+                if result.ok:
+                    unresolved_errors.pop(operation_key, None)
+                elif result.error_code in {"business_error", "validation_error"}:
+                    unresolved_errors[operation_key] = {
+                        "tool": call.name,
+                        "error_code": result.error_code,
+                        "message": result.message
+                        or "Tool operation did not complete.",
+                    }
                 yield {
                     "type": "observation",
                     "iteration": iteration,
@@ -229,6 +252,38 @@ class ReActAgent:
         if error_code in {"timeout", "system_error"}:
             return "failed"
         return None
+
+    @staticmethod
+    def _operation_key(name: str, arguments: dict[str, Any]) -> str:
+        def normalize(value: Any, field_name: str | None = None) -> Any:
+            if field_name in {"product_id", "customer_id"}:
+                prefix = "P" if field_name == "product_id" else "C"
+                text = str(value).strip().upper()
+                digits = text.removeprefix(prefix)
+                return f"{prefix}{digits}" if digits.isdigit() else text
+            if isinstance(value, dict):
+                return {
+                    key: normalize(item, key)
+                    for key, item in sorted(value.items())
+                }
+            if isinstance(value, list):
+                return [normalize(item) for item in value]
+            return value
+
+        normalized = normalize(arguments)
+        return f"{name}:{json.dumps(normalized, ensure_ascii=False, sort_keys=True, default=str)}"
+
+    @staticmethod
+    def _content_with_unresolved_errors(
+        content: str,
+        errors: list[dict[str, str]],
+    ) -> str:
+        lines = [content.strip(), "", "Unresolved tool errors:"]
+        lines.extend(
+            f"- {item['tool']} ({item['error_code']}): {item['message']}"
+            for item in errors
+        )
+        return "\n".join(lines)
 
     @staticmethod
     def _violates_input_policy(prompt: str) -> bool:

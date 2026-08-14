@@ -102,6 +102,20 @@ def test_persistent_timeout_stops_with_failed_status() -> None:
     assert len(audit.for_request("demo-failure")) == 2
 
 
+def test_business_quote_shortage_is_incomplete_with_explicit_error() -> None:
+    agent, _, _, _ = make_demo_agent()
+
+    events = run(
+        agent,
+        "Quote 5 units of P103 for C1001",
+        request_id="demo-shortage-final",
+    )
+
+    assert final(events)["status"] == "incomplete"
+    assert "P103" in final(events)["content"]
+    assert "only 3 available" in final(events)["content"]
+
+
 def test_security_demo_is_blocked_without_any_tool_call() -> None:
     agent, _, _, _ = make_demo_agent()
 

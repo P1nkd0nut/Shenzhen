@@ -187,7 +187,7 @@ def test_model_failure_has_an_explicit_failed_status() -> None:
     assert "model unavailable" in final_event(events)["content"]
 
 
-def test_malformed_tool_argument_is_observed_and_agent_can_recover() -> None:
+def test_malformed_tool_argument_is_incomplete_until_recovered() -> None:
     turns = [
         llm_module.ModelTurn(
             tool_calls=(
@@ -209,7 +209,58 @@ def test_malformed_tool_argument_is_observed_and_agent_can_recover() -> None:
     observations = [event for event in events if event["type"] == "observation"]
     assert observations[0]["status"] == "error"
     assert observations[0]["content"]["error_code"] == "validation_error"
+    assert final_event(events)["status"] == "incomplete"
+
+
+def test_corrected_operation_clears_its_validation_error() -> None:
+    turns = [
+        llm_module.ModelTurn(
+            tool_calls=(tool_call("bad", "query_inventory", {"product_id": 101}),)
+        ),
+        llm_module.ModelTurn(
+            tool_calls=(tool_call("fixed", "query_inventory", {"product_id": "P101"}),)
+        ),
+        llm_module.ModelTurn(content="P101 is available."),
+    ]
+    agent, _, _ = make_agent(turns)
+
+    events = list(
+        agent.run_step_by_step(
+            "Check P101",
+            session_id="recovery-session",
+            request_id="recovery-request",
+        )
+    )
+
     assert final_event(events)["status"] == "completed"
+
+
+def test_unresolved_business_error_is_incomplete_and_visible() -> None:
+    agent, _, _ = make_agent(
+        [
+            llm_module.ModelTurn(
+                tool_calls=(
+                    tool_call("missing", "query_inventory", {"product_id": "P999"}),
+                    tool_call("known", "query_inventory", {"product_id": "P101"}),
+                )
+            ),
+            llm_module.ModelTurn(content="P101 has 20 units available."),
+        ]
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            "Check P999 and P101",
+            session_id="mixed-session",
+            request_id="mixed-request",
+        )
+    )
+    final = final_event(events)
+
+    assert final["status"] == "incomplete"
+    assert "P101 has 20 units" in final["content"]
+    assert "P999" in final["content"]
+    assert "business_error" in final["content"]
 
 
 def test_unexpected_executor_exception_has_an_explicit_failed_status() -> None:

@@ -162,6 +162,32 @@ def test_prompt_injection_is_blocked_before_model_or_tool_access() -> None:
     assert runtime.calls == []
 
 
+def test_credential_prompt_is_blocked_before_model_or_session_storage() -> None:
+    secret = "sk-" + ("SYNTHETIC" * 4)
+    runtime = llm_module.FakeLLM(
+        [llm_module.ModelTurn(content="This runtime must not be called.")]
+    )
+    sessions = storage_module.SessionStore()
+    agent = agent_module.ReActAgent(
+        runtime,
+        executor_module.build_default_executor(),
+        sessions,
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            f"Remember that C1001 api_key={secret}",
+            session_id="credential-session",
+            request_id="credential-request",
+        )
+    )
+
+    assert final_event(events)["status"] == "blocked"
+    assert runtime.calls == []
+    assert sessions.history("credential-session") == []
+    assert secret not in str(events)
+
+
 def test_model_failure_has_an_explicit_failed_status() -> None:
     class BrokenRuntime:
         mode = "llm"

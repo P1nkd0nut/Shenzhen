@@ -3,6 +3,8 @@ from __future__ import annotations
 import importlib
 import json
 
+import pytest
+
 
 storage_module = importlib.import_module("agent-backend.storage")
 executor_module = importlib.import_module("agent-backend.tool_executor")
@@ -38,6 +40,21 @@ def test_memory_writes_are_persisted_atomically(tmp_path) -> None:
         "C1001": ["Prefers morning delivery"]
     }
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_memory_store_rejects_credentials_before_writing(tmp_path) -> None:
+    secret = "sk-" + ("SYNTHETIC" * 4)
+    path = tmp_path / "memories.json"
+    memories = storage_module.MemoryStore(path, defaults={"C1001": []})
+
+    with pytest.raises(
+        ValueError,
+        match="Sensitive credentials cannot be stored",
+    ):
+        memories.remember("C1001", f"api_key={secret}")
+
+    assert secret not in str(memories.fetch("C1001"))
+    assert not path.exists() or secret not in path.read_text(encoding="utf-8")
 
 
 def test_transient_timeout_retries_once_and_then_succeeds(tmp_path) -> None:

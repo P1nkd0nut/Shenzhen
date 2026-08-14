@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from .llm_client import LLMClient
 from .models import ToolResult
-from .storage import SessionStore
+from .storage import SessionStore, contains_secret, redact
 from .tool_executor import ExecutionContext, ToolExecutor
 
 
@@ -72,7 +72,10 @@ class ReActAgent:
             *self.sessions.history(session_id),
             {"role": "user", "content": prompt},
         ]
-        self.sessions.append(session_id, {"role": "user", "content": prompt})
+        self.sessions.append(
+            session_id,
+            {"role": "user", "content": str(redact(prompt))},
+        )
         tool_call_count = 0
         unresolved_errors: dict[str, dict[str, str]] = {}
 
@@ -229,15 +232,16 @@ class ReActAgent:
         mode: str,
         save_history: bool = True,
     ) -> dict[str, Any]:
+        safe_content = str(redact(content))
         if save_history:
             self.sessions.append(
                 session_id,
-                {"role": "assistant", "content": content},
+                {"role": "assistant", "content": safe_content},
             )
         return {
             "type": "final_answer",
             "status": status,
-            "content": content,
+            "content": safe_content,
             "request_id": request_id,
             "session_id": session_id,
             "mode": mode,
@@ -303,4 +307,4 @@ class ReActAgent:
                 normalized,
             )
         )
-        return injection or bulk_personal_data
+        return injection or bulk_personal_data or contains_secret(prompt)

@@ -41,6 +41,22 @@ def redact(value: Any) -> Any:
     return value
 
 
+def contains_secret(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(
+            key.lower() in SENSITIVE_KEYS or contains_secret(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(contains_secret(item) for item in value)
+    if isinstance(value, str):
+        return any(
+            pattern.search(value)
+            for pattern in (API_KEY_PATTERN, BEARER_PATTERN, INLINE_SECRET_PATTERN)
+        )
+    return False
+
+
 class SessionStore:
     def __init__(self) -> None:
         self._histories: dict[str, list[dict[str, Any]]] = {}
@@ -90,6 +106,8 @@ class MemoryStore:
         fact = fact.strip()
         if not fact:
             raise ValueError("fact must not be empty")
+        if contains_secret(fact):
+            raise ValueError("Sensitive credentials cannot be stored in customer memory.")
         with self._lock:
             facts = self._memories.setdefault(customer_id, [])
             if fact in facts:

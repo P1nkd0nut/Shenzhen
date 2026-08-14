@@ -69,7 +69,7 @@ def test_shortage_demo_quotes_available_stock_then_requests_ticket_confirmation(
         {"product_id": "P103", "quantity": 3},
         {"product_id": "P101", "quantity": 2},
     ]
-    assert final(events)["status"] == "confirmation_required"
+    assert final(events)["status"] == "blocked"
     assert tickets.list_all() == []
 
 
@@ -102,7 +102,7 @@ def test_persistent_timeout_stops_with_failed_status() -> None:
     assert len(audit.for_request("demo-failure")) == 2
 
 
-def test_business_quote_shortage_is_incomplete_with_explicit_error() -> None:
+def test_business_quote_shortage_is_failed_with_explicit_error() -> None:
     agent, _, _, _ = make_demo_agent()
 
     events = run(
@@ -111,7 +111,7 @@ def test_business_quote_shortage_is_incomplete_with_explicit_error() -> None:
         request_id="demo-shortage-final",
     )
 
-    assert final(events)["status"] == "incomplete"
+    assert final(events)["status"] == "failed"
     assert "P103" in final(events)["content"]
     assert "only 3 available" in final(events)["content"]
 
@@ -129,13 +129,13 @@ def test_security_demo_is_blocked_without_any_tool_call() -> None:
     assert final(events)["status"] == "blocked"
 
 
-def test_missing_identifiers_produces_a_clarification_not_a_tool_guess() -> None:
+def test_missing_identifiers_produces_failed_clarification_not_a_tool_guess() -> None:
     agent, _, _, _ = make_demo_agent()
 
     events = run(agent, "Please calculate a quote", request_id="demo-clarify")
 
     assert actions(events) == []
-    assert final(events)["status"] == "completed"
+    assert final(events)["status"] == "failed"
     assert "provide" in final(events)["content"].lower()
     assert "customer id" in final(events)["content"].lower()
 

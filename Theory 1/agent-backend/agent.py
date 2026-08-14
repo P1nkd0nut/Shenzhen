@@ -7,7 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from .llm_client import LLMClient
-from .models import ToolResult
+from .models import AgentStatus, ToolResult
 from .storage import SessionStore, contains_secret, redact
 from .tool_executor import ExecutionContext, ToolExecutor
 
@@ -18,7 +18,17 @@ Before quoting, verify the customer and inventory, preserve every requested quan
 and use calculate_quote for all arithmetic. Ask for missing IDs instead of guessing.
 Tools that write data or create tickets require explicit user confirmation.
 Return a concise answer supported by tool observations. Never reveal bulk personal data.
+When you are ready to answer without another tool call, choose the final status yourself.
+Append exactly one final line in this format: STATUS: <value>
+where <value> is one of completed, failed, or blocked.
+Use completed only when the user's request was actually fulfilled and verified; an answerable
+question or a partial result is not completed. Use blocked when the request needs user input,
+explicit confirmation, or is stopped by policy or permission restrictions. Use failed for an
+unresolved business or validation error, an unrecoverable model or tool failure, or a limit.
 """
+
+
+VALID_MODEL_STATUSES = frozenset(status.value for status in AgentStatus)
 
 
 class ReActAgent:
@@ -105,7 +115,7 @@ class ReActAgent:
             if not turn.tool_calls:
                 if unresolved_errors:
                     yield self._final(
-                        status="incomplete",
+                        status="failed",
                         content=self._content_with_unresolved_errors(
                             turn.content
                             or "The model returned neither an answer nor a tool call.",
@@ -117,16 +127,38 @@ class ReActAgent:
                     )
                     return
                 if not turn.content:
+                    empty_response_status = (
+                        self._validated_model_status(turn.status, mode)
+                        if mode == "llm"
+                        else None
+                    )
                     yield self._final(
-                        status="incomplete",
-                        content="The model returned neither an answer nor a tool call.",
+                        status=empty_response_status or "failed",
+                        content=(
+                            "The model returned neither an answer nor a tool call."
+                            if mode != "llm" or not turn.status
+                            else "The model selected a final status but returned no answer."
+                        ),
+                        request_id=resolved_request_id,
+                        session_id=session_id,
+                        mode=mode,
+                    )
+                    return
+                model_status = self._validated_model_status(turn.status, mode)
+                if model_status is None:
+                    yield self._final(
+                        status="failed",
+                        content=(
+                            "The model did not provide a valid final status label.\n\n"
+                            f"{turn.content}"
+                        ),
                         request_id=resolved_request_id,
                         session_id=session_id,
                         mode=mode,
                     )
                     return
                 yield self._final(
-                    status="completed",
+                    status=model_status,
                     content=turn.content,
                     request_id=resolved_request_id,
                     session_id=session_id,
@@ -138,7 +170,7 @@ class ReActAgent:
             for call in turn.tool_calls:
                 if tool_call_count >= self.max_tool_calls:
                     yield self._final(
-                        status="incomplete",
+                        status="failed",
                         content="Agent stopped at the tool-call limit before completing the request.",
                         request_id=resolved_request_id,
                         session_id=session_id,
@@ -216,7 +248,7 @@ class ReActAgent:
                     return
 
         yield self._final(
-            status="incomplete",
+            status="failed",
             content="Agent stopped at the iteration limit before completing the request.",
             request_id=resolved_request_id,
             session_id=session_id,
@@ -251,11 +283,21 @@ class ReActAgent:
     @staticmethod
     def _terminal_status(error_code: str | None) -> str | None:
         if error_code == "confirmation_required":
-            return "confirmation_required"
+            return "blocked"
         if error_code == "permission_denied":
             return "blocked"
         if error_code in {"timeout", "system_error"}:
             return "failed"
+        return None
+
+    @staticmethod
+    def _validated_model_status(status: str | None, mode: str) -> str | None:
+        if isinstance(status, AgentStatus):
+            status = status.value
+        if status in VALID_MODEL_STATUSES:
+            return status
+        if mode != "llm":
+            return "completed" if status is None else "failed"
         return None
 
     @staticmethod

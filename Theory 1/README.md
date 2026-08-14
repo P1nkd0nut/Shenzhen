@@ -62,6 +62,12 @@ Start.cmd does not override these settings. The application does not silently
 switch to demo mode when an LLM call fails. The visible final status becomes
 `failed`.
 
+In `llm` mode, the final status is selected by the model rather than inferred
+from whether it returned text. The model must append exactly one `STATUS:` line
+using `completed`, `failed`, or `blocked`. A missing or invalid status is shown
+as `failed`; the backend never treats an answerable response as automatically
+completed.
+
 ## What to demonstrate
 
 The dashboard provides five preset buttons:
@@ -72,8 +78,10 @@ The dashboard provides five preset buttons:
 - **Security Block:** bulk-email prompt injection → blocked before model/tool access.
 - **Clarification:** missing customer/product IDs → question instead of guessed values.
 
-Business or validation errors that remain unresolved finish as `incomplete` and
-list every affected tool operation instead of being shown as successful.
+Business or validation errors that remain unresolved finish as `failed` and list
+every affected tool operation instead of being shown as successful. A tool that
+needs explicit confirmation finishes with the `blocked` label; its internal
+error code remains `confirmation_required` for API diagnostics.
 
 The Tool Sandbox directly demonstrates all six tools. Memory and ticket tools require the confirmation checkbox.
 

@@ -103,7 +103,60 @@ def test_tool_observation_is_returned_to_the_model() -> None:
     assert '"product_id": "P101"' in tool_messages[0]["content"]
 
 
-def test_side_effect_returns_confirmation_required() -> None:
+def test_llm_status_is_selected_by_model_not_inferred_from_content() -> None:
+    class LLMFake(llm_module.FakeLLM):
+        mode = "llm"
+
+    runtime = LLMFake(
+        [
+            llm_module.ModelTurn(
+                content="I need the customer ID before I can continue.",
+                status="blocked",
+            )
+        ]
+    )
+    agent = agent_module.ReActAgent(
+        runtime,
+        executor_module.build_default_executor(),
+        storage_module.SessionStore(),
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            "Prepare a quote",
+            session_id="llm-status-session",
+            request_id="llm-status-request",
+        )
+    )
+
+    assert final_event(events)["status"] == "blocked"
+
+
+def test_llm_without_a_valid_status_never_defaults_to_completed() -> None:
+    class LLMFake(llm_module.FakeLLM):
+        mode = "llm"
+
+    runtime = LLMFake([llm_module.ModelTurn(content="Here is a response.")])
+    agent = agent_module.ReActAgent(
+        runtime,
+        executor_module.build_default_executor(),
+        storage_module.SessionStore(),
+    )
+
+    events = list(
+        agent.run_step_by_step(
+            "Check P101",
+            session_id="llm-missing-status-session",
+            request_id="llm-missing-status-request",
+        )
+    )
+
+    final = final_event(events)
+    assert final["status"] == "failed"
+    assert "valid final status" in final["content"]
+
+
+def test_side_effect_returns_blocked() -> None:
     turns = [
         llm_module.ModelTurn(
             tool_calls=(
@@ -131,7 +184,7 @@ def test_side_effect_returns_confirmation_required() -> None:
         )
     )
 
-    assert final_event(events)["status"] == "confirmation_required"
+    assert final_event(events)["status"] == "blocked"
     assert "requires confirmation" in final_event(events)["content"]
 
 
@@ -213,7 +266,7 @@ def test_model_failure_has_an_explicit_failed_status() -> None:
     assert "model unavailable" in final_event(events)["content"]
 
 
-def test_malformed_tool_argument_is_incomplete_until_recovered() -> None:
+def test_malformed_tool_argument_is_failed_until_recovered() -> None:
     turns = [
         llm_module.ModelTurn(
             tool_calls=(
@@ -235,7 +288,7 @@ def test_malformed_tool_argument_is_incomplete_until_recovered() -> None:
     observations = [event for event in events if event["type"] == "observation"]
     assert observations[0]["status"] == "error"
     assert observations[0]["content"]["error_code"] == "validation_error"
-    assert final_event(events)["status"] == "incomplete"
+    assert final_event(events)["status"] == "failed"
 
 
 def test_corrected_operation_clears_its_validation_error() -> None:
@@ -261,7 +314,7 @@ def test_corrected_operation_clears_its_validation_error() -> None:
     assert final_event(events)["status"] == "completed"
 
 
-def test_unresolved_business_error_is_incomplete_and_visible() -> None:
+def test_unresolved_business_error_is_failed_and_visible() -> None:
     agent, _, _ = make_agent(
         [
             llm_module.ModelTurn(
@@ -283,7 +336,7 @@ def test_unresolved_business_error_is_incomplete_and_visible() -> None:
     )
     final = final_event(events)
 
-    assert final["status"] == "incomplete"
+    assert final["status"] == "failed"
     assert "P101 has 20 units" in final["content"]
     assert "P999" in final["content"]
     assert "business_error" in final["content"]
@@ -310,7 +363,7 @@ def test_unresolved_error_remains_visible_when_model_returns_no_content() -> Non
     )
     final = final_event(events)
 
-    assert final["status"] == "incomplete"
+    assert final["status"] == "failed"
     assert "P999" in final["content"]
     assert "business_error" in final["content"]
 
@@ -353,7 +406,7 @@ def test_unexpected_executor_exception_has_an_explicit_failed_status() -> None:
     assert final_event(events)["status"] == "failed"
 
 
-def test_iteration_limit_is_incomplete_not_success() -> None:
+def test_iteration_limit_is_failed_not_success() -> None:
     repeated_call = llm_module.ModelTurn(
         tool_calls=(tool_call("call-1", "query_inventory", {"product_id": "P101"}),)
     )
@@ -367,11 +420,11 @@ def test_iteration_limit_is_incomplete_not_success() -> None:
         )
     )
 
-    assert final_event(events)["status"] == "incomplete"
+    assert final_event(events)["status"] == "failed"
     assert "iteration limit" in final_event(events)["content"]
 
 
-def test_tool_call_limit_is_incomplete_not_success() -> None:
+def test_tool_call_limit_is_failed_not_success() -> None:
     turn = llm_module.ModelTurn(
         tool_calls=(
             tool_call("call-1", "query_inventory", {"product_id": "P101"}),
@@ -388,7 +441,7 @@ def test_tool_call_limit_is_incomplete_not_success() -> None:
         )
     )
 
-    assert final_event(events)["status"] == "incomplete"
+    assert final_event(events)["status"] == "failed"
     assert "tool-call limit" in final_event(events)["content"]
 
 

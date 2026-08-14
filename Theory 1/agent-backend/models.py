@@ -18,8 +18,6 @@ class AgentStatus(str, Enum):
     COMPLETED = "completed"
     FAILED = "failed"
     BLOCKED = "blocked"
-    INCOMPLETE = "incomplete"
-    CONFIRMATION_REQUIRED = "confirmation_required"
 
 
 class QueryInventoryInput(StrictModel):

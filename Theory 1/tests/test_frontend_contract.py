@@ -18,10 +18,10 @@ def test_every_backend_final_status_has_a_visible_label() -> None:
         "completed",
         "failed",
         "blocked",
-        "incomplete",
-        "confirmation_required",
     ):
         assert status in HTML
+    assert "incomplete" not in HTML
+    assert "confirmation_required" not in HTML
 
 
 def test_runtime_request_and_trace_controls_are_present() -> None:

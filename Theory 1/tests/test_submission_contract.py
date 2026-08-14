@@ -32,8 +32,6 @@ def test_report_matches_the_implemented_agent_and_has_no_local_links() -> None:
         "completed",
         "failed",
         "blocked",
-        "incomplete",
-        "confirmation_required",
     ):
         assert f"`{status}`" in report
 

@@ -10,6 +10,14 @@ from typing import Any, Protocol, Sequence
 from openai import OpenAI
 
 
+FINAL_STATUS_PATTERN = re.compile(
+    r"(?:^|\r?\n)\s*STATUS:\s*"
+    r"(completed|failed|blocked)"
+    r"\s*$",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True)
 class ToolCall:
     id: str
@@ -22,6 +30,7 @@ class ModelTurn:
     content: str | None = None
     decision: str | None = None
     tool_calls: tuple[ToolCall, ...] = ()
+    status: str | None = None
 
     def to_message(self) -> dict[str, Any]:
         message: dict[str, Any] = {
@@ -135,11 +144,26 @@ class DeepSeekClient:
         if parsed_calls:
             names = ", ".join(call.name for call in parsed_calls)
             decision = f"Use validated tools: {names}."
+        content, status = _extract_final_status(message.content)
         return ModelTurn(
-            content=message.content,
+            content=content,
             decision=decision,
             tool_calls=tuple(parsed_calls),
+            status=status,
         )
+
+
+def _extract_final_status(content: str | None) -> tuple[str | None, str | None]:
+    if not content:
+        return content, None
+
+    match = FINAL_STATUS_PATTERN.search(content)
+    if not match:
+        return content, None
+
+    status = re.sub(r"\s+", "_", match.group(1).lower())
+    cleaned_content = content[: match.start()].rstrip()
+    return cleaned_content or None, status
 
 
 class DemoLLM:
@@ -165,7 +189,10 @@ class DemoLLM:
             if "remember_customer_fact" in completed:
                 return ModelTurn(content=self._summarize(observations))
             if not customer_id:
-                return ModelTurn(content="Please provide a customer ID before saving a note.")
+                return ModelTurn(
+                    content="Please provide a customer ID before saving a note.",
+                    status="failed",
+                )
             fact_match = re.search(
                 r"(?:remember|save|store)\s+(?:that\s+)?(.+)",
                 prompt,
@@ -175,7 +202,10 @@ class DemoLLM:
             fact = re.sub(rf"\b{customer_id}\b", "", fact, flags=re.IGNORECASE)
             fact = fact.strip(" ,.:;-\"")
             if not fact:
-                return ModelTurn(content="Please provide the customer fact to save.")
+                return ModelTurn(
+                    content="Please provide the customer fact to save.",
+                    status="failed",
+                )
             return ModelTurn(
                 decision="Save the customer note after explicit confirmation.",
                 tool_calls=(
@@ -196,7 +226,8 @@ class DemoLLM:
 
         if is_quote and (not customer_id or not products):
             return ModelTurn(
-                content="Please provide both a customer ID (for example C1001) and at least one product ID (for example P101)."
+                content="Please provide both a customer ID (for example C1001) and at least one product ID (for example P101).",
+                status="failed",
             )
 
         if is_quote and not {
@@ -261,7 +292,10 @@ class DemoLLM:
 
         if is_ticket and "create_support_ticket" not in completed:
             if not customer_id:
-                return ModelTurn(content="Please provide a customer ID for the ticket.")
+                return ModelTurn(
+                    content="Please provide a customer ID for the ticket.",
+                    status="failed",
+                )
             return ModelTurn(
                 decision="Create a support ticket after explicit confirmation.",
                 tool_calls=(
@@ -303,7 +337,8 @@ class DemoLLM:
                     ),
                 )
             return ModelTurn(
-                content="I can check inventory, review a customer, calculate a quote, save a confirmed note, or create a confirmed support ticket. Please include IDs such as P101 and C1001."
+                content="I can check inventory, review a customer, calculate a quote, save a confirmed note, or create a confirmed support ticket. Please include IDs such as P101 and C1001.",
+                status="failed",
             )
 
         return ModelTurn(content=self._summarize(observations))

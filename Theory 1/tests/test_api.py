@@ -84,7 +84,10 @@ def test_chat_header_uses_request_scoped_deepseek_without_persisting_key(
             supplied_keys.append(api_key)
 
         def next_turn(self, messages, tools):
-            return llm_module.ModelTurn(content="Request-scoped LLM completed.")
+            return llm_module.ModelTurn(
+                content="Request-scoped LLM completed.",
+                status="completed",
+            )
 
     monkeypatch.setattr(main_module, "DeepSeekClient", HeaderRuntime)
     client, app, default_runtime = make_client()

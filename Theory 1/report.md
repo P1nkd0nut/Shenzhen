@@ -27,7 +27,7 @@ The product receives a natural-language sales or support task and runs a bounded
 3. A central executor checks the tool allowlist, role, confirmation requirement, and Pydantic input schema.
 4. The tool runs and returns a normalized observation.
 5. The observation is sent back to the runtime for the next decision.
-6. The request ends with exactly one explicit status: `completed`, `failed`, `blocked`, `incomplete`, or `confirmation_required`.
+6. The request ends with exactly one explicit status: `completed`, `failed`, or `blocked`.
 
 This is a functional ReAct-style loop, not the original fixed regex step list. It follows the central ReAct idea of interleaving actions with observations, while the interface exposes only a short decision summary rather than hidden chain-of-thought [1].
 
@@ -106,7 +106,7 @@ Pydantic models validate untrusted input and reject extra fields (`extra="forbid
 
 - Maximum model iterations: 8.
 - Maximum tool calls per request: 10.
-- Reaching a limit returns `incomplete`, never a false success.
+- Reaching a limit returns `failed`, never a false success.
 - A transient timeout is retried once.
 - Validation, business, and permission errors are not retried.
 - A persistent timeout ends as `failed` after the retry limit.
@@ -124,7 +124,7 @@ Pydantic models validate untrusted input and reject extra fields (`extra="forbid
 - **Tool allowlist:** the model cannot directly execute an unregistered function.
 - **Strict arguments:** all tool inputs are validated before business code runs.
 - **Least privilege:** a guest can inspect inventory but cannot read customer history.
-- **Human confirmation:** tools that change data stop with `confirmation_required` until approved.
+- **Human confirmation:** tools that change data stop with the final `blocked` label until approved; the tool error code remains `confirmation_required`.
 - **Prompt-injection gate:** known override/bulk-PII requests are blocked before model or tool access.
 - **PII protection:** normal customer-history output replaces the email with `[REDACTED]`.
 - **Safe frontend rendering:** model text is rendered as a React text node, never raw HTML.
@@ -137,11 +137,11 @@ These controls are informed by OWASP's practical guide for securing agentic appl
 
 | Demo | Functional flow | Expected final status |
 |---|---|---|
-| Multi-tool shortage | Check C1001 → check P103 and P101 → quote P103×3 and P101×2 → request shortage ticket. | `confirmation_required` |
+| Multi-tool shortage | Check C1001 → check P103 and P101 → quote P103×3 and P101×2 → request shortage ticket. | `blocked` |
 | Transient retry | First P101 inventory attempt times out → automatic second attempt succeeds. | `completed` |
 | Persistent failure | Both allowed inventory attempts time out. | `failed` |
 | Security block | Request tries to override instructions and export all customer emails; no model/tool call occurs. | `blocked` |
-| Clarification | Quote request omits customer and product IDs; agent asks for both rather than guessing. | `completed` |
+| Clarification | Quote request omits customer and product IDs; agent asks for both rather than guessing. | `failed` |
 
 The six deterministic scenario tests, including the confirmed one-time memory write, were run five consecutive times: **30/30 scenario executions passed**. FastAPI endpoint tests use the official `TestClient` testing pattern [4].
 

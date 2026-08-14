@@ -781,14 +781,10 @@ footer a:hover {
 .status-completed { color: var(--accent-green); }
 .status-failed { color: var(--accent-red); }
 .status-blocked { color: var(--accent-orange); }
-.status-incomplete { color: #facc15; }
-.status-confirmation_required { color: #c084fc; }
 
 .step-card.final.status-completed { border-left-color: var(--accent-green); }
 .step-card.final.status-failed { border-left-color: var(--accent-red); }
 .step-card.final.status-blocked { border-left-color: var(--accent-orange); }
-.step-card.final.status-incomplete { border-left-color: #facc15; }
-.step-card.final.status-confirmation_required { border-left-color: #c084fc; }
 
 .running-label {
     display: flex;

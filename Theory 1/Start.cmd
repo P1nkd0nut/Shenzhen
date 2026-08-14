@@ -20,9 +20,7 @@ if not exist "%PYTHON_EXE%" (
     exit /b 1
 )
 
-if not defined AGENT_MODE set AGENT_MODE=demo
-
-echo [Start] Runtime mode: %AGENT_MODE%
+echo [Start] Runtime mode is loaded from environment or .env; default: demo.
 echo [Start] Open http://127.0.0.1:8000 in a browser.
 "%PYTHON_EXE%" -m uvicorn agent-backend.main:app --host 127.0.0.1 --port 8000
 exit /b %ERRORLEVEL%

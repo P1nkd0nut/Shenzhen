@@ -16,11 +16,13 @@ def test_windows_test_script_works_from_a_path_with_spaces() -> None:
     assert "exit /b" in script
 
 
-def test_windows_start_script_defaults_to_offline_demo_mode() -> None:
+def test_windows_start_script_leaves_runtime_mode_to_python_configuration() -> None:
     script = (PROJECT_DIR / "Start.cmd").read_text(encoding="utf-8")
 
     assert 'cd /d "%~dp0"' in script
-    assert "if not defined AGENT_MODE set AGENT_MODE=demo" in script
+    assert "set AGENT_MODE=" not in script
+    assert "if not defined AGENT_MODE" not in script
+    assert "Runtime mode is loaded from environment or .env" in script
     assert "-m uvicorn agent-backend.main:app" in script
     assert "--host 127.0.0.1 --port 8000" in script
 

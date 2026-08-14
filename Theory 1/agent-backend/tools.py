@@ -9,6 +9,7 @@ from .models import (
     QueryInventoryInput,
     QuoteItem,
 )
+from .storage import MemoryStore, TicketStore
 
 # Mock databases
 INVENTORY_DB = {
@@ -180,50 +181,75 @@ def calculate_quote(
     }
 
 # Persistent Long-Term Memory File Configuration
-import os
-import json
-MEMORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "customer_memories.json")
+from pathlib import Path
 
-# Initialize default memories or load from file
-if os.path.exists(MEMORY_FILE):
-    try:
-        with open(MEMORY_FILE, "r", encoding="utf-8") as f:
-            CUSTOMER_MEMORIES = json.load(f)
-    except Exception:
-        CUSTOMER_MEMORIES = {}
-else:
-    CUSTOMER_MEMORIES = {
-        "C1001": ["Prefers email receipts.", "Requires 34-inch monitors for developers.", "Always apply DISCOUNT10 promo code if requested."],
-        "C1002": ["Likes high priority support.", "Prefers UPS shipping."]
-    }
-    try:
-        with open(MEMORY_FILE, "w", encoding="utf-8") as f:
-            json.dump(CUSTOMER_MEMORIES, f, indent=4)
-    except Exception:
-        pass
+MEMORY_FILE = Path(__file__).resolve().with_name("customer_memories.json")
+DEFAULT_MEMORY_STORE = MemoryStore(
+    MEMORY_FILE,
+    defaults={
+        "C1001": [
+            "Prefers email receipts.",
+            "Requires 34-inch monitors for developers.",
+            "Always apply DISCOUNT10 promo code if requested.",
+        ],
+        "C1002": ["Likes high priority support.", "Prefers UPS shipping."],
+    },
+)
+DEFAULT_TICKET_STORE = TicketStore()
 
-def fetch_customer_memories(customer_id: str) -> Dict:
+
+def fetch_customer_memories(
+    customer_id: str,
+    *,
+    store: MemoryStore | None = None,
+) -> Dict:
     """Retrieve long-term factual memories and preferences for a customer ID."""
     customer_id = customer_id.upper()
-    memories = CUSTOMER_MEMORIES.get(customer_id, [])
-    return {"customer_id": customer_id, "memories": memories}
+    return {
+        "customer_id": customer_id,
+        "memories": (store or DEFAULT_MEMORY_STORE).fetch(customer_id),
+    }
 
-def remember_customer_fact(customer_id: str, fact: str) -> Dict:
+
+def remember_customer_fact(
+    customer_id: str,
+    fact: str,
+    *,
+    store: MemoryStore | None = None,
+) -> Dict:
     """Write/save a new factual note or preference for a customer ID."""
     customer_id = customer_id.upper()
-    if customer_id not in CUSTOMER_MEMORIES:
-        CUSTOMER_MEMORIES[customer_id] = []
-    
-    # Avoid duplicate facts
-    if fact not in CUSTOMER_MEMORIES[customer_id]:
-        CUSTOMER_MEMORIES[customer_id].append(fact)
-        try:
-            with open(MEMORY_FILE, "w", encoding="utf-8") as f:
-                json.dump(CUSTOMER_MEMORIES, f, indent=4)
-        except Exception:
-            pass
-            
-    return {"status": "success", "message": f"Successfully remembered fact for {customer_id}: '{fact}'"}
+    if customer_id not in CUSTOMER_DB:
+        raise ValueError(f"Customer '{customer_id}' not found")
+    changed = (store or DEFAULT_MEMORY_STORE).remember(customer_id, fact)
+    return {
+        "status": "success",
+        "changed": changed,
+        "message": f"Saved customer fact for {customer_id}: '{fact}'",
+    }
+
+
+def create_support_ticket(
+    customer_id: str,
+    reason: str,
+    priority: str = "medium",
+    related_products: List[str] | None = None,
+    *,
+    store: TicketStore | None = None,
+) -> Dict:
+    customer_id = customer_id.upper()
+    if customer_id not in CUSTOMER_DB:
+        raise ValueError(f"Customer '{customer_id}' not found")
+    products = [product.upper() for product in (related_products or [])]
+    unknown = [product for product in products if product not in INVENTORY_DB]
+    if unknown:
+        raise ValueError(f"Product '{unknown[0]}' not found")
+    return (store or DEFAULT_TICKET_STORE).create(
+        customer_id=customer_id,
+        reason=reason,
+        priority=priority,
+        related_products=products,
+    )
 
 
 # Tool registration map for execution lookup
@@ -232,7 +258,8 @@ TOOLS_REGISTRY = {
     "get_customer_history": get_customer_history,
     "calculate_quote": calculate_quote,
     "fetch_customer_memories": fetch_customer_memories,
-    "remember_customer_fact": remember_customer_fact
+    "remember_customer_fact": remember_customer_fact,
+    "create_support_ticket": create_support_ticket,
 }
 
 TOOLS_METADATA = [

@@ -61,6 +61,11 @@ def test_readme_has_one_click_and_manual_paths_for_both_runtime_modes() -> None:
     assert "AGENT_MODE=llm" in readme
     assert "RUN_LIVE_TESTS=1" in readme
     assert "package_submission.py" in readme
+    assert "Enable for this page" in readme
+    assert "X-DeepSeek-API-Key" in readme
+    assert "not stored" in readme.lower()
+    assert "page refresh" in readme.lower()
+    assert "Start.cmd does not override" in readme
 
 
 def test_local_secrets_runtime_files_and_packages_are_ignored() -> None:
@@ -100,6 +105,7 @@ def test_submission_zip_is_deterministic_and_allowlisted(tmp_path: Path) -> None
             "Theory 1/package_submission.py",
             "Theory 1/agent-backend/agent.py",
             "Theory 1/agent-frontend/index.html",
+            "Theory 1/tests/test_llm_client_protocol.py",
             "Theory 1/tests/test_demo_scenarios.py",
             ".github/workflows/assignment1-tests.yml",
         }.issubset(names)

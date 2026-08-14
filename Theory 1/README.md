@@ -8,7 +8,7 @@ A sales and customer-service agent that lets a real DeepSeek model select valida
 2. Double-click `Start.cmd`.
 3. Open <http://127.0.0.1:8000>.
 
-`Start.cmd` uses `AGENT_MODE=demo` unless the variable is already set. The folder name contains a space; both scripts use their own directory and work regardless of the current terminal folder.
+Start.cmd does not override `AGENT_MODE`: Python loads the value from the parent environment or local `.env`, and defaults to demo when neither is present. The folder name contains a space; both scripts use their own directory and work regardless of the current terminal folder.
 
 ## Manual setup
 
@@ -23,6 +23,19 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn agent-backend.main:app --host 127.0.0.1 --port 8000
 ```
 
+## Dashboard key setup
+
+The dashboard provides a **DeepSeek API Key** panel. Enter your own key and
+click **Enable for this page**. Chat requests send it in the
+`X-DeepSeek-API-Key` header; the backend uses it only for that request-scoped
+LLM run. The key is not stored in the repository, `.env`, browser storage,
+session history, audit records, traces, or customer memory. Click **Clear key**
+or use a page refresh to remove it from the browser page.
+
+The panel shows only `Configured for this page` or `Not configured`; it never
+shows a key prefix, suffix, or masked fragment. Leave the panel empty to use
+the deterministic demo runtime.
+
 ## Runtime modes
 
 ### Offline/repeatable demo
@@ -35,7 +48,9 @@ This mode needs no API key. It still uses the real schemas, policy checks, execu
 
 ### Real DeepSeek tool calling
 
-Place the following in a local `.env` or set equivalent environment variables:
+For the dashboard, use the key panel described above. For local development or
+the optional live test, place the following in a local `.env` or set equivalent
+environment variables:
 
 ```text
 AGENT_MODE=llm
@@ -43,7 +58,9 @@ DEEPSEEK_API_KEY=your-local-key
 DEEPSEEK_MODEL=deepseek-v4-flash
 ```
 
-The application does not silently switch to demo mode when an LLM call fails. The visible final status becomes `failed`.
+Start.cmd does not override these settings. The application does not silently
+switch to demo mode when an LLM call fails. The visible final status becomes
+`failed`.
 
 ## What to demonstrate
 
@@ -54,6 +71,9 @@ The dashboard provides five preset buttons:
 - **Persistent Failure:** repeated timeout → explicit failed status.
 - **Security Block:** bulk-email prompt injection → blocked before model/tool access.
 - **Clarification:** missing customer/product IDs → question instead of guessed values.
+
+Business or validation errors that remain unresolved finish as `incomplete` and
+list every affected tool operation instead of being shown as successful.
 
 The Tool Sandbox directly demonstrates all six tools. Memory and ticket tools require the confirmation checkbox.
 
@@ -90,7 +110,7 @@ The live test checks that DeepSeek selects `query_inventory`, receives the obser
 
 - `GET /api/health` — service and active runtime mode
 - `GET /api/tools` — current tool schemas
-- `POST /api/chat` — SSE agent events
+- `POST /api/chat` — SSE agent events; an optional `X-DeepSeek-API-Key` header selects a request-scoped LLM run
 - `POST /api/run-tool` — one validated tool call
 - `GET /api/trace/{request_id}` — redacted trace download
 - `GET /api/chaos/status?session_id=...` — session failure state

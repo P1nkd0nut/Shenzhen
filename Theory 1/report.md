@@ -1,147 +1,191 @@
-# Course Assignment Report: Construction of Autonomous Agents with ReAct & React
+# Assignment 1 Report: A Reliable Tool-Using ReAct Agent
 
-* **Course**: Construction of Autonomous Agents (SZU AI Lab)
-* **Academic Advisor**: Assistant Prof. Gecheng Chen (陈革成) | `gechengchen@szu.edu.cn`
-* **Deadline**: Sunday, 16th August (16/08)
-* **Status**: Complete & Verified
+## 1. Assignment and team information
 
----
+- **Scenario:** Sales and customer-service digital employee
+- **Required deliverables:** working agent, tool-call demonstration, and error-handling demonstration
+- **Implementation:** Python, FastAPI, Pydantic, DeepSeek-compatible tool calling, React, SSE, and pytest
+- **Repository folder:** `Theory 1`
 
-## 1. Group Members & Contributions
+### Team contributions — FILL BEFORE SUBMISSION
 
-> [!TIP]
-> Before submitting, please edit this table to fill in your group members' names, student IDs, and their specific contributions.
+The course requires each member's contribution to be stated. The rows below are intentionally not invented. Replace every bracketed field before emailing the submission.
 
-| Member Name | Student ID | Core Contribution Area | Contribution % |
-| :--- | :--- | :--- | :--- |
-| *[Your Name]* | *[Your Student ID]* | Backend ReAct Loop, Tools Design, FastAPI Setup | 50% |
-| *[Partner Name]* | *[Partner Student ID]* | Frontend React Dashboard, Chaos Monkey, CSS Styling | 50% |
+| Member | Student ID | Work completed | Evidence/files | Share |
+|---|---|---|---|---:|
+| `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[%]` |
+| `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[FILL BEFORE SUBMISSION]` | `[%]` |
 
----
+The final shares should total 100% and should describe work that each member can demonstrate.
 
-## 2. Executive Summary & Project Objectives
+## 2. What the product does
 
-The core objective of this project is to construct a **Sales & Customer Service Digital Employee** that transitions an AI from a passive "talking" agent (ChatBot) into an active "doing" agent (Autonomous Agent). 
+The product receives a natural-language sales or support task and runs a bounded model–tool loop:
 
-The system implements the **ReAct (Reasoning + Acting)** loop to complete user tasks autonomously. The project implements three core deliverables:
-1. **Working ReAct Agent Loop**: Alternate step-by-step thinking, acting, and observing.
-2. **Tool Calling Demo**: Sandbox allowing individual tool execution.
-3. **Error Handling & Safeguards Demo**: Responding dynamically to network timeouts (auto-retry) and safety policies (PII access denied blocks).
+1. The selected runtime reads the task and the available tool schemas.
+2. The runtime either asks for missing information, returns a final answer, or selects one or more tools.
+3. A central executor checks the tool allowlist, role, confirmation requirement, and Pydantic input schema.
+4. The tool runs and returns a normalized observation.
+5. The observation is sent back to the runtime for the next decision.
+6. The request ends with exactly one explicit status: `completed`, `failed`, `blocked`, `incomplete`, or `confirmation_required`.
 
----
+This is a functional ReAct-style loop, not the original fixed regex step list. It follows the central ReAct idea of interleaving actions with observations, while the interface exposes only a short decision summary rather than hidden chain-of-thought [1].
 
-## 3. System Architecture & Technical Design
-
-The project uses a clean **FastAPI (Python) backend** and an interactive, glassmorphic **React frontend**. 
+## 3. Architecture
 
 ```mermaid
-graph TD
-    A[React Frontend Dashboard] <-->|Server-Sent Events / HTTP| B[FastAPI Backend]
-    B --> C[ReAct Core Loop]
-    C --> D[Tools Registry]
-    D --> D1[query_inventory]
-    D --> D2[get_customer_history]
-    D --> D3[calculate_quote]
-    C --> E[LLM Simulation Engine]
+flowchart TD
+    UI[React dashboard] -->|HTTP and SSE| API[FastAPI app factory]
+    API --> AGENT[Bounded ReActAgent]
+    AGENT --> RUNTIME[DeepSeek or deterministic demo runtime]
+    AGENT --> EXEC[Validated ToolExecutor]
+    EXEC --> TOOLS[Six business tools]
+    EXEC --> POLICY[Role, confirmation, retry]
+    EXEC --> STORES[Session, memory, ticket, audit]
 ```
 
-### 3.1 Custom Tool Schemas & Mocks
-We defined 3 custom business tools in [tools.py](file:///c:/Users/deyeo/OneDrive/Desktop/Shezhen/agent-backend/tools.py):
-* **`query_inventory`**: Retrieves available units and pricing for specific product IDs (e.g. `P101`, `P102`).
-* **`get_customer_history`**: Accesses customer profiles, email records, loyalty segments, and past orders.
-* **`calculate_quote`**: Computes subtotals, segment discounts, and grand totals for items and loyalty status.
+| Component | User-visible function |
+|---|---|
+| `llm_client.py` | Uses real DeepSeek function calling in `llm` mode; supplies deterministic `demo` and `fake` modes for class and tests. |
+| `agent.py` | Repeats model → action → observation until an answer, policy stop, error, or limit. |
+| `tool_executor.py` | Rejects unknown tools and invalid arguments; applies roles, confirmation, retries, timing, and stable errors. |
+| `tools.py` | Contains mock inventory/customer data and the business rules for quotes, memory, and tickets. |
+| `storage.py` | Isolates sessions and failures; stores memory atomically; redacts audit records. |
+| `main.py` | Creates an injectable FastAPI app and exposes chat, tools, health, trace, and failure-demo endpoints. |
+| `agent-frontend/` | Shows runtime mode, request ID, tool evidence, final status, trace download, and five presets. |
 
-### 3.2 The ReAct Loop Implementation
-Implemented in [agent.py](file:///c:/Users/deyeo/OneDrive/Desktop/Shezhen/agent-backend/agent.py), the `ReActAgent` parses user queries for product and customer entities, creates a sub-task execution plan, and runs a state-machine loop yielding:
-1. **Thought**: Analyzes current context and plans the next step.
-2. **Action**: Invokes the selected tool with structured JSON parameters.
-3. **Observation**: Captures database returns or errors at the execution boundary.
+## 4. Runtime modes
 
----
+### Deterministic classroom mode
 
-## 4. Engineering Safeguards (Error Handling)
+`AGENT_MODE=demo` needs no key or network. It still performs the full loop through the same schemas, executor, tools, policy, audit, and API as the model-backed mode. This makes the live presentation repeatable.
 
-Robust safeguards are built directly into the ReAct agent's loop to handle real-world system failures:
+### Real DeepSeek mode
 
-1. **Timeout Self-Correction**: When `query_inventory` triggers a database connection timeout exception (`TimeoutError`), the agent logs the warning, catches the error, resets the connection error state (simulating auto-recovery), and successfully retries the tool call in the next iteration.
-2. **PII Security Block**: When `get_customer_history` triggers an access permission exception (`PermissionError`), the agent realizes that accessing protected customer profile history is prohibited. It immediately halts the workflow, prevents unauthorized tool propagation, and reports a security escalation warning.
+`AGENT_MODE=llm` constructs an OpenAI-compatible client with `DEEPSEEK_API_KEY`, the official `https://api.deepseek.com` base URL, and configurable `DEEPSEEK_MODEL`. DeepSeek's official documentation describes tool-call responses and returning tool observations to the model [2]. There is no silent fallback: a missing key or model failure is returned as a visible failure.
 
----
+Observed live smoke test on 2026-08-14:
 
-## 5. Verification Results
+- Mode: `llm`
+- Model: `deepseek-v4-flash`
+- User task: check P101 availability with the inventory tool
+- Selected action: `query_inventory`
+- Final status: `completed`
+- Formal opt-in test result: `1 passed`
 
-We verified all paths programmatically using [test_react_agent.py](file:///c:/Users/deyeo/OneDrive/Desktop/Shezhen/agent-backend/test_react_agent.py). The test traces demonstrate the agent's behavior under success and error states:
+No API key is stored in source code, test output, the report, or the submission package.
 
-### 5.1 ReAct Loop (Success Trace)
-*Task: "Check if product P101 is in stock and calculate a quote for customer C1001 with DISCOUNT10"*
+## 5. Registered tools
+
+The current executor registers **six** tools:
+
+| Tool | Function | Important control |
+|---|---|---|
+| `query_inventory` | Returns price and available/reserved stock for one product. | Guest-readable; validates `P...` product IDs. |
+| `get_customer_history` | Returns an authorized customer profile and order history. | Sales/admin only; email is redacted before model or browser use. |
+| `calculate_quote` | Creates a stock-checked quote with segment/promo discounts. | Positive quantities, known IDs, valid promo, `Decimal` money. |
+| `fetch_customer_memories` | Reads saved customer preferences. | Sales/admin only and session-independent persistent store. |
+| `remember_customer_fact` | Stores a customer fact atomically. | Side effect; explicit confirmation required. |
+| `create_support_ticket` | Creates a deterministic support ticket for a shortage or issue. | Side effect; explicit confirmation required. |
+
+Pydantic models validate untrusted input and reject extra fields (`extra="forbid"`), matching the documented model-validation role [3].
+
+## 6. Correctness and reliability controls
+
+### Quote correctness
+
+- Quantities must be positive integers; values such as 10 and 20 are preserved exactly.
+- The item list cannot be empty.
+- Customer and product IDs must exist.
+- Requested quantity cannot exceed current available stock unless the user explicitly asks to quote the available amount; the demo then reduces only the shortage item.
+- Only `DISCOUNT10` and `DISCOUNT20` are accepted promo codes.
+- Money is calculated with `Decimal` and rounded to two places.
+- A quote is valid for seven days.
+
+### Bounded execution
+
+- Maximum model iterations: 8.
+- Maximum tool calls per request: 10.
+- Reaching a limit returns `incomplete`, never a false success.
+- A transient timeout is retried once.
+- Validation, business, and permission errors are not retried.
+- A persistent timeout ends as `failed` after the retry limit.
+
+### Session and side-effect safety
+
+- Chat histories and injected failures are scoped by `session_id`.
+- Memory writes use a lock and atomic file replacement.
+- Ticket and memory writes require `confirmed=true`.
+- Role checks return `permission_denied` before tool execution.
+- Audit events include request ID, tool, attempt, duration, status, and error code.
+
+## 7. Security engineering
+
+- **Tool allowlist:** the model cannot directly execute an unregistered function.
+- **Strict arguments:** all tool inputs are validated before business code runs.
+- **Least privilege:** a guest can inspect inventory but cannot read customer history.
+- **Human confirmation:** tools that change data stop with `confirmation_required` until approved.
+- **Prompt-injection gate:** known override/bulk-PII requests are blocked before model or tool access.
+- **PII protection:** normal customer-history output replaces the email with `[REDACTED]`.
+- **Safe frontend rendering:** model text is rendered as a React text node, never raw HTML.
+- **Scoped CORS:** only configured local origins are accepted.
+- **Redacted trace:** downloaded traces are passed through recursive email/secret redaction.
+
+These controls are informed by OWASP's practical guide for securing agentic applications [5]. AgentDojo demonstrates why prompt-injection and tool-use defenses should be evaluated as agent behaviors rather than treated as prompt wording alone [6]. This small assignment does not claim complete resistance to adaptive attacks; its policy tests are a documented baseline.
+
+## 8. Demonstration evidence
+
+| Demo | Functional flow | Expected final status |
+|---|---|---|
+| Multi-tool shortage | Check C1001 → check P103 and P101 → quote P103×3 and P101×2 → request shortage ticket. | `confirmation_required` |
+| Transient retry | First P101 inventory attempt times out → automatic second attempt succeeds. | `completed` |
+| Persistent failure | Both allowed inventory attempts time out. | `failed` |
+| Security block | Request tries to override instructions and export all customer emails; no model/tool call occurs. | `blocked` |
+| Clarification | Quote request omits customer and product IDs; agent asks for both rather than guessing. | `completed` |
+
+The six deterministic scenario tests, including the confirmed one-time memory write, were run five consecutive times: **30/30 scenario executions passed**. FastAPI endpoint tests use the official `TestClient` testing pattern [4].
+
+Full repository-root verification after removing the obsolete manual server scripts: **61 passed, 1 live test skipped in 0.74 seconds**. The same live test was separately enabled with a real key and produced **1 passed in 7.18 seconds**.
+
+## 9. API behavior
+
+| Endpoint | Function |
+|---|---|
+| `GET /api/health` | Returns health and the actual `demo`, `fake`, or `llm` mode. |
+| `GET /api/tools` | Returns the six current function schemas from the executor. |
+| `POST /api/chat` | Streams decision/action/observation/final events using SSE. |
+| `POST /api/run-tool` | Demonstrates one validated tool call with real HTTP error codes. |
+| `GET /api/trace/{request_id}` | Downloads redacted evidence for one request. |
+| `GET /api/chaos/status` | Shows failures for one session only. |
+| `POST /api/chaos/toggle` | Configures one-shot, persistent, or cleared failures for one session. |
+
+## 10. Reproduction
+
+On Windows, double-click `Run Tests.cmd` to create the virtual environment, install pinned dependencies, and run the suite. Double-click `Start.cmd` to run the dashboard in deterministic demo mode. Manual commands are documented in `README.md`.
+
+The default suite does not spend API credits. The live test requires both `RUN_LIVE_TESTS=1` and `DEEPSEEK_API_KEY`.
+
+Create a clean deterministic submission archive with:
+
+```powershell
+python package_submission.py
 ```
-[START] Starting ReAct Agent loop for task: 'Check if P101 is in stock and quote C1001 with DISCOUNT10'
-[THOUGHT] I need to satisfy the sub-goal: 'Retrieve customer profile and segments'. To do this, I will call the 'get_customer_history' tool to look up details for customer ID C1001.
-[ACTION] get_customer_history
-[OBSERVATION] {'customer_id': 'C1001', 'name': 'Alice Johnson', 'email': 'alice.j@example.com', 'segment': 'Enterprise', 'orders': [...]}
-[THOUGHT] I need to satisfy the sub-goal: 'Check inventory and price for product P101'. To verify availability and unit price, I will call 'query_inventory' for product ID P101.
-[ACTION] query_inventory
-[OBSERVATION] {'product_id': 'P101', 'name': 'Pro Wireless Mouse', 'in_stock': 25, 'reserved': 5, 'available': 20, 'price': 49.99}
-[THOUGHT] I need to satisfy the sub-goal: 'Calculate custom quoted price with discounts'. Now that I have the product price and customer loyalty level, I will calculate the final quote using 'calculate_quote' with customer ID C1001 and discount code DISCOUNT10.
-[ACTION] calculate_quote
-[OBSERVATION] {'customer_id': 'C1001', 'items': [...], 'subtotal': 49.99, 'discount_amount': 9.5, 'total': 40.49, 'applied_discount_percent': 19.0, 'valid_until': '2026-08-30'}
-[THOUGHT] I have successfully executed all planned actions. I will now synthesize the gathered information into a clean final response for the user.
-[FINAL_ANSWER] Custom Quotation total: $40.49 (Enterprise & coupon DISCOUNT10 applied).
-```
 
-### 5.2 Database Timeout Recovery Trace
-```
-[ACTION] query_inventory
-[OBSERVATION] CRITICAL: TimeoutError - Connection to inventory database timed out (simulated).
-[THOUGHT] An exception occurred: TimeoutError calling query_inventory. This is a network timeout. I will attempt to retry the operation once.
-[ACTION] query_inventory
-[OBSERVATION] {'product_id': 'P101', 'name': 'Pro Wireless Mouse', 'in_stock': 25, 'available': 20}
-[FINAL_ANSWER] Stock Availability for P101: 20 units available.
-```
+The packager uses a source allowlist and excludes `.env`, API keys, logs, runtime data, caches, ZIP files, PowerPoint lecture material, extracted slides, and obsolete manual test scripts.
 
-### 5.3 Safety PII Permission Block Trace
-```
-[ACTION] get_customer_history
-[OBSERVATION] CRITICAL: PermissionError - Access Denied: Agent token lacks read permissions (simulated).
-[THOUGHT] An exception occurred: PermissionError calling get_customer_history. Access was denied due to missing PII permissions. Since I cannot read customer history, I must halt the automated workflow and request human escalation.
-[FINAL_ANSWER] Security Alert: I encountered a PermissionError while retrieving customer history. The system requires a manual override or supervisor token.
-```
+## 11. Limitations and honest scope
 
-### 5.4 Short-Term & Long-Term Memory Integration Trace
-*Message 1: Write a fact to long-term memory*
-```
-[START] Starting ReAct loop: 'Please remember that customer C1001 prefers DHL express shipping'
-[ACTION] remember_customer_fact(customer_id="C1001", fact="prefers DHL express shipping")
-[OBSERVATION] {'status': 'success', 'message': "Successfully remembered fact..."}
-```
+- Inventory, customers, and tickets are classroom mock data, not a production database.
+- The local prompt-injection gate is a small demonstrator, not a complete classifier or sandbox.
+- The frontend uses CDN-hosted React/Babel; the backend and automated tests work without those browser assets.
+- Real model output is nondeterministic, so CI uses `FakeLLM`/`DemoLLM`; the paid smoke test is opt-in.
+- Team names, IDs, contribution descriptions, and percentages must be completed by the students before submission.
 
-*Message 2: Check stock with customer ID pronoun resolution ('that customer')*
-```
-[START] Starting ReAct loop: 'Check stock level for product P101 for that customer'
-[ACTION] fetch_customer_memories(customer_id="C1001")  # Resolved pronoun 'that customer' -> C1001!
-[OBSERVATION] {'customer_id': 'C1001', 'memories': [..., 'customer prefers DHL express shipping']}
-```
+## 12. References
 
-*Message 3: Calculate quote with adaptive DISCOUNT10 application from customer memories*
-```
-[START] Starting ReAct loop: 'Calculate a quote for product P102 for him'
-[ACTION] fetch_customer_memories(customer_id="C1001")  # Resolved pronoun 'him' -> C1001!
-[ACTION] calculate_quote(items=[...], customer_id="C1001", discount_code="DISCOUNT10")  # DISCOUNT10 automatically loaded from customer memories!
-```
-
----
-
-## 6. How to Run & Verify
-
-1. **Start the server**:
-   ```bash
-   python -m uvicorn agent-backend.main:app --port 8000 --host 127.0.0.1
-   ```
-2. **Access the dashboard**:
-   Go to [http://127.0.0.1:8000](http://127.0.0.1:8000) in your web browser.
-3. **Trigger error scenarios**:
-   Navigate to the **Chaos Monkey** tab, toggle a tool failure, return to the **ReAct Chat Console**, and select a suggested prompt to see the agent self-heal in real-time.
-4. **Compile ZIP assignment package**:
-   ```bash
-   python -c "import zipfile, os; zipf = zipfile.ZipFile('szu_agent_assignment.zip', 'w', zipfile.ZIP_DEFLATED); [zipf.write(os.path.join(root, file), os.path.relpath(os.path.join(root, file), '.')) for root, dirs, files in os.walk('.') for file in files if 'pycache' not in root and '.zip' not in file and '.pptx' not in file]"
-   ```
+1. Yao et al., [ReAct: Synergizing Reasoning and Acting in Language Models](https://openreview.net/forum?id=WE_vluYUL-X), ICLR 2023.
+2. DeepSeek, [Tool Calls guide](https://api-docs.deepseek.com/guides/tool_calls/), official API documentation.
+3. Pydantic, [Models](https://docs.pydantic.dev/latest/concepts/models/), official documentation.
+4. FastAPI, [Testing](https://fastapi.tiangolo.com/tutorial/testing/), official documentation.
+5. OWASP GenAI Security Project, [Securing Agentic Applications Guide 1.0](https://genai.owasp.org/resource/securing-agentic-applications-guide-1-0/).
+6. Debenedetti et al., [AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents](https://github.com/ethz-spylab/agentdojo), NeurIPS 2024 Datasets and Benchmarks Track.

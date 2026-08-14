@@ -4,6 +4,13 @@
 **/*.zip
 **/*.pka
 **/*.lnk
+**/dist/
+
+# Ignore local secrets while keeping the safe template
+**/.env
+**/.env.*
+!**/.env.example
+!.env.example
 
 # Ignore logs
 **/logs/

@@ -8,7 +8,7 @@ from typing import Any, Literal, Mapping
 from uuid import uuid4
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -184,7 +184,7 @@ def create_app(
         allow_origins=list(resolved_settings.allowed_origins),
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "X-DeepSeek-API-Key"],
     )
     app.state.settings = resolved_settings
     app.state.runtime = active_runtime
@@ -194,6 +194,17 @@ def create_app(
     app.state.audit_store = audit
     app.state.failure_injector = failures
     app.state.ticket_store = tickets
+
+    def request_agent(api_key: str | None) -> ReActAgent:
+        if not api_key or not api_key.strip():
+            return agent
+        return ReActAgent(
+            DeepSeekClient(api_key=api_key.strip()),
+            executor,
+            sessions,
+            max_iterations=resolved_settings.max_iterations,
+            max_tool_calls=resolved_settings.max_tool_calls,
+        )
 
     @app.get("/", response_class=HTMLResponse)
     def read_root() -> HTMLResponse:
@@ -223,9 +234,16 @@ def create_app(
         return {"tools": executor.tool_schemas()}
 
     @app.post("/api/chat")
-    def chat_stream(request: ChatRequest) -> StreamingResponse:
+    def chat_stream(
+        request: ChatRequest,
+        deepseek_api_key: str | None = Header(
+            default=None,
+            alias="X-DeepSeek-API-Key",
+        ),
+    ) -> StreamingResponse:
         def event_generator():
-            for event in agent.run_step_by_step(
+            active_agent = request_agent(deepseek_api_key)
+            for event in active_agent.run_step_by_step(
                 request.message,
                 session_id=request.session_id,
                 request_id=request.request_id,

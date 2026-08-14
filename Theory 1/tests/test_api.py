@@ -71,6 +71,62 @@ def test_chat_stream_has_session_request_and_explicit_final_status() -> None:
     assert events[-1]["status"] == "completed"
 
 
+def test_chat_header_uses_request_scoped_deepseek_without_persisting_key(
+    monkeypatch,
+) -> None:
+    supplied_keys: list[str] = []
+    api_key = "sk-" + ("SYNTHETIC" * 4)
+
+    class HeaderRuntime:
+        mode = "llm"
+
+        def __init__(self, *, api_key: str):
+            supplied_keys.append(api_key)
+
+        def next_turn(self, messages, tools):
+            return llm_module.ModelTurn(content="Request-scoped LLM completed.")
+
+    monkeypatch.setattr(main_module, "DeepSeekClient", HeaderRuntime)
+    client, app, default_runtime = make_client()
+
+    response = client.post(
+        "/api/chat",
+        json={
+            "message": "Check P101",
+            "session_id": "header-session",
+            "request_id": "header-request",
+        },
+        headers={"X-DeepSeek-API-Key": api_key},
+    )
+    events = parse_sse(response.text)
+
+    assert supplied_keys == [api_key]
+    assert events[-1]["mode"] == "llm"
+    assert events[-1]["status"] == "completed"
+    assert api_key not in response.text
+    assert app.state.runtime is default_runtime
+    assert not hasattr(app.state, "deepseek_api_key")
+
+
+def test_chat_without_key_header_preserves_default_runtime() -> None:
+    client, app, default_runtime = make_client(
+        [llm_module.ModelTurn(content="Demo completed.")]
+    )
+
+    response = client.post(
+        "/api/chat",
+        json={
+            "message": "Check P101",
+            "session_id": "default-session",
+            "request_id": "default-request",
+        },
+    )
+    events = parse_sse(response.text)
+
+    assert events[-1]["mode"] == "fake"
+    assert app.state.runtime is default_runtime
+
+
 def test_run_tool_maps_validation_and_unknown_tool_to_http_errors() -> None:
     client, _, _ = make_client()
 
